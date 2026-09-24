@@ -101,7 +101,8 @@ export function prodExposePlugin(
            const isAbsoluteUrl = (url) => url.startsWith('http') || url.startsWith('//');
 
            const cleanBaseUrl = trimmer.trailing(baseUrl);
-           const cleanCssPath = trimmer.leading(cssPath);
+           const cssPathWithAssetsDir = assetsDir && !cssPath.includes('/') ? assetsDir + '/' + cssPath : cssPath;
+           const cleanCssPath = trimmer.leading(cssPathWithAssetsDir);
            const cleanCurUrl = trimmer.trailing(curUrl);
 
            if (isAbsoluteUrl(baseUrl)) {
