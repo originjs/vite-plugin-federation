@@ -26,12 +26,22 @@ export let viteTestUrl = ''
 
 const DIR = join(os.tmpdir(), 'vitest_playwright_global_setup')
 
+// Port of every sub-package server, taken from its `serve` script (dev hosts use the same port)
+const serverPorts = (dir: string): number[] =>
+  fs.readdirSync(dir).flatMap((sub) => {
+    const pkg = join(dir, sub, 'package.json')
+    if (!fs.existsSync(pkg)) return []
+    const m = /(?:-p|--port)[ =](\d+)/.exec(fs.readJSONSync(pkg).scripts?.serve ?? '')
+    return m ? [Number(m[1])] : []
+  })
+
 const waitForServer = async (url: string, timeout = 30000) => {
   const start = Date.now()
   while (Date.now() - start < timeout) {
     try {
-      const res = await fetch(url)
-      if (res.ok) return
+      // any HTTP response means the server is listening; a remote's `/` may legitimately 404
+      await fetch(url)
+      return
     } catch {}
     await new Promise(r => setTimeout(r, 500))
   }
@@ -102,7 +112,10 @@ beforeAll(async ({}, s) => {
       const port = portMap[testName] ?? 5000
       // use resolved port/base from server
       viteTestUrl = `http://localhost:${port}`
-      await waitForServer(viteTestUrl)
+      // remotes can come up later than the host (seen on Windows CI), so wait for all of them
+      for (const p of serverPorts(testDir)) {
+        await waitForServer(`http://localhost:${p}`)
+      }
       await page.goto(viteTestUrl)
     }
   } catch (e) {
