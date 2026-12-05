@@ -102,7 +102,8 @@ beforeAll(async ({}, s) => {
         }
       }
       execa('pnpm', ['run', 'dev:hosts'], {cwd: testDir, stdio: 'inherit'})
-      execa('pnpm', ['run', 'serve:remotes'], {cwd: testDir, stdio: 'inherit'})
+      // no stdin: on Windows http-server reads it, and a second server sharing that pipe hangs before listening
+      execa('pnpm', ['run', 'serve:remotes'], {cwd: testDir, stdio: ['ignore', 'inherit', 'inherit']})
       await execa('pnpm', ['run', 'build:remotes'], {cwd: testDir, stdio: 'inherit'})
 
 

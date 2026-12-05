@@ -100,7 +100,8 @@ beforeAll(async ({}, s) => {
           fs.mkdirSync(join(testDir, dir, 'dist'), { recursive: true })
         }
       }
-      execa('pnpm', ['run', 'serve'], { cwd: testDir, stdio: 'inherit' })
+      // no stdin: on Windows http-server reads it, and a second server sharing that pipe hangs before listening
+      execa('pnpm', ['run', 'serve'], { cwd: testDir, stdio: ['ignore', 'inherit', 'inherit'] })
       await execa('pnpm', ['run', 'build'], { cwd: testDir, stdio: 'inherit' })
 
       const portMap: Record<string, number> = {
