@@ -24,35 +24,8 @@ import type {
 import { readFileSync } from 'fs'
 import { createHash } from 'crypto'
 import path, { parse, posix } from 'path'
-import type { PluginContext } from 'rollup'
 
 export * from './html'
-
-export function findDependencies(
-  this: PluginContext,
-  id: string,
-  sets: Set<string>,
-  sharedModuleIds: Map<string, string>,
-  usedSharedModuleIds: Set<string>
-): void {
-  if (!sets.has(id)) {
-    sets.add(id)
-    const moduleInfo = this.getModuleInfo(id)
-    if (moduleInfo?.importedIds) {
-      moduleInfo.importedIds.forEach((id) => {
-        findDependencies.apply(this, [
-          id,
-          sets,
-          sharedModuleIds,
-          usedSharedModuleIds
-        ])
-      })
-    }
-    if (sharedModuleIds.has(id)) {
-      usedSharedModuleIds.add(sharedModuleIds.get(id) as string)
-    }
-  }
-}
 
 export function parseSharedOptions(
   options: VitePluginFederationOptions

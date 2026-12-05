@@ -20,6 +20,7 @@ import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
 import { basename, join, resolve } from 'path'
 import { readdirSync, readFileSync, statSync } from 'fs'
 const sharedFilePathReg = /__federation_shared_(.+)-.{8}\.js$/
+const SHARED_IMPORT_PREFIX = '\0virtual:__federation_shared_import:'
 import federation_fn_import from './federation_fn_import.js?raw'
 
 export function prodSharedPlugin(
@@ -32,13 +33,37 @@ export function prodSharedPlugin(
   )
   let isHost
   let isRemote
-  const id2Prop = new Map<string, any>()
 
   return {
     name: 'originjs:shared-production',
     virtualFile: {
       __federation_fn_import: federation_fn_import
     },
+    // The transform in remote-production only rewrites ESM `import ... from 'react'`.
+    // Imports it never sees (CJS `require('react')` inside react-dom, react/jsx-runtime,
+    // react/compiler-runtime...) would bundle a second, private copy of the package.
+    // Route every remaining import of a shared name through importShared as well.
+    // The emitted shared chunk itself has no importer, so it still gets the real package.
+    resolveId(source, importer) {
+      if (
+        importer &&
+        parsedOptions.prodShared.some((item) => item[0] === source)
+      ) {
+        return SHARED_IMPORT_PREFIX + source
+      }
+    },
+
+    load(id) {
+      if (id.startsWith(SHARED_IMPORT_PREFIX)) {
+        const name = JSON.stringify(id.slice(SHARED_IMPORT_PREFIX.length))
+        return {
+          code: `import {importShared} from '\\0virtual:__federation_fn_import';\nexport default await importShared(${name});\n`,
+          // named imports (and CJS property access) read from the shared module object
+          syntheticNamedExports: true
+        }
+      }
+    },
+
     options(inputOptions) {
       isRemote = !!parsedOptions.prodExpose.length
       isHost =
@@ -143,41 +168,11 @@ export function prodSharedPlugin(
           }
         }
       }
-
-      if (parsedOptions.prodShared.length && isRemote) {
-        for (const prod of parsedOptions.prodShared) {
-          id2Prop.set(prod[1].id, prod[1])
-        }
-      }
     },
 
     outputOptions: function (outputOption) {
       // remove rollup generated empty imports,like import './filename.js'
       outputOption.hoistTransitiveImports = false
-
-      const manualChunkFunc = (id: string) => {
-        //  if id is in shared dependencies, return id ,else return vite function value
-        const find = parsedOptions.prodShared.find((arr) =>
-          arr[1].dependencies?.has(id)
-        )
-        return find ? find[0] : undefined
-      }
-
-      // only active when manualChunks is function,array not to solve
-      if (typeof outputOption.manualChunks === 'function') {
-        outputOption.manualChunks = new Proxy(outputOption.manualChunks, {
-          apply(target, thisArg, argArray) {
-            const result = manualChunkFunc(argArray[0])
-            return result ? result : target(argArray[0], argArray[1])
-          }
-        })
-      }
-
-      // The default manualChunk function is no longer available from vite 2.9.0
-      if (outputOption.manualChunks === undefined) {
-        outputOption.manualChunks = manualChunkFunc
-      }
-
       return outputOption
     },
 

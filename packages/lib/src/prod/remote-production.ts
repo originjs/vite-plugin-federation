@@ -22,7 +22,7 @@ import type {
   OutputAsset,
   OutputChunk
 } from 'rollup'
-import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
+import type { VitePluginFederationOptions } from 'types'
 import type { PluginHooks } from '../../types/pluginHooks'
 import {
   builderInfo,
@@ -39,11 +39,6 @@ import {
   toPreloadTag
 } from '../utils'
 import { ResolvedConfig } from 'vite'
-
-const sharedFileName2Prop: Map<string, ConfigTypeSet> = new Map<
-  string,
-  ConfigTypeSet
->()
 
 function joinUrlSegments(a: string, b: string): string {
   if (!a || !b) {
@@ -633,5 +628,3 @@ export function prodRemotePlugin(
     }
   }
 }
-
-export { sharedFileName2Prop }
