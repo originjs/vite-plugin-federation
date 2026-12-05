@@ -19,3 +19,10 @@ test('remote B', async () => {
   ).toBe('increase')
 })
 
+
+test('remotes share one store', async () => {
+  await page.click('#remoteA')
+  await page.waitForFunction(
+    () => (document.body.textContent?.match(/count: 1/g) ?? []).length === 2
+  )
+})

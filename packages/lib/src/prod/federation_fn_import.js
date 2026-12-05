@@ -12,7 +12,8 @@ async function importShared(name, shareScope = 'default') {
 }
 // eslint-disable-next-line
 async function __federation_import(name) {
-  currentImports[name] ??= import(name)
+  // vite-plugin-top-level-await: exports are only set once module.__tla settles
+  currentImports[name] ??= import(name).then(async (m) => (await m.__tla, m))
   return currentImports[name]
 }
 async function getSharedFromRuntime(name, shareScope) {

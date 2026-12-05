@@ -21,9 +21,7 @@ import type {
   Shared,
   VitePluginFederationOptions
 } from '../../types'
-import { readFileSync } from 'fs'
-import { createHash } from 'crypto'
-import path, { parse, posix } from 'path'
+import path, { posix } from 'path'
 
 export * from './html'
 
@@ -42,6 +40,8 @@ export function parseSharedOptions(
       modulePreload: false
     }),
     (value, key) => {
+      // copy: the parsed config is mutated during the build (version, emitFile...)
+      value = { ...value }
       value.import = value.import ?? true
       value.shareScope = value.shareScope || 'default'
       value.packagePath = value.packagePath || key
@@ -71,11 +71,6 @@ export function parseExposeOptions(
       dontAppendStylesToHead: item.dontAppendStylesToHead || false
     })
   )
-}
-
-export function createContentHash(path: string): string {
-  const content = readFileSync(path, { encoding: 'utf-8' })
-  return createHash('md5').update(content).digest('hex').toString().slice(0, 8)
 }
 
 export function parseRemoteOptions(
@@ -157,36 +152,8 @@ export function removeNonRegLetter(str: string, reg = letterReg): string {
   return ret
 }
 
-export function getModuleMarker(value: string, type?: string): string {
-  return type ? `__rf_${type}__${value}` : `__rf_placeholder__${value}`
-}
-
 export function normalizePath(id: string): string {
   return posix.normalize(id.replace(/\\/g, '/'))
-}
-
-export function uniqueArr<T>(arr: T[]): T[] {
-  return Array.from(new Set(arr))
-}
-
-export function isSameFilepath(src: string, dest: string): boolean {
-  if (!src || !dest) {
-    return false
-  }
-  src = normalizePath(src)
-  dest = normalizePath(dest)
-  const srcExt = parse(src).ext
-  const destExt = parse(dest).ext
-  if (srcExt && destExt && srcExt !== destExt) {
-    return false
-  }
-  if (srcExt) {
-    src = src.slice(0, -srcExt.length)
-  }
-  if (destExt) {
-    dest = dest.slice(0, -destExt.length)
-  }
-  return src === dest
 }
 
 export type Remote = { id: string; regexp: RegExp; config: RemotesConfig }

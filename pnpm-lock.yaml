@@ -1342,9 +1342,6 @@ importers:
         specifier: ^0.27.0
         version: 0.27.0
     devDependencies:
-      '@rollup/plugin-virtual':
-        specifier: ^3.0.1
-        version: 3.0.1
       '@types/estree':
         specifier: ^0.0.50
         version: 0.0.50
@@ -2388,15 +2385,6 @@ packages:
     engines: {node: '>=14.0.0'}
     peerDependencies:
       rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0
-    peerDependenciesMeta:
-      rollup:
-        optional: true
-
-  '@rollup/plugin-virtual@3.0.1':
-    resolution: {integrity: sha512-fK8O0IL5+q+GrsMLuACVNk2x21g3yaw+sG2qn16SnUd3IlBsQyvWxLMGHmCmXRMecPjGRSZ/1LmZB4rjQm68og==}
-    engines: {node: '>=14.0.0'}
-    peerDependencies:
-      rollup: ^1.20.0||^2.0.0||^3.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
@@ -7140,8 +7128,6 @@ snapshots:
       magic-string: 0.30.21
     optionalDependencies:
       rollup: 4.69.3
-
-  '@rollup/plugin-virtual@3.0.1': {}
 
   '@rollup/pluginutils@5.6.0(rollup@4.69.3)':
     dependencies:

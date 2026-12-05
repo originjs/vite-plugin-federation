@@ -14,30 +14,43 @@
 // *****************************************************************************
 
 import type { PluginHooks } from '../../types/pluginHooks'
-import { NAME_CHAR_REG, parseSharedOptions, removeNonRegLetter } from '../utils'
-import { parsedOptions } from '../public'
-import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
+import { NAME_CHAR_REG, removeNonRegLetter } from '../utils'
+import type { FederationContext } from '../public'
+import type { ConfigTypeSet } from 'types'
 import { basename, join, resolve } from 'path'
-import { readdirSync, readFileSync, statSync } from 'fs'
-const sharedFilePathReg = /__federation_shared_(.+)-.{8}\.js$/
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 const SHARED_IMPORT_PREFIX = '\0virtual:__federation_shared_import:'
 import federation_fn_import from './federation_fn_import.js?raw'
 
-export function prodSharedPlugin(
-  options: VitePluginFederationOptions
-): PluginHooks {
-  parsedOptions.prodShared = parseSharedOptions(options)
-  const shareName2Prop = new Map<string, any>()
-  parsedOptions.prodShared.forEach((value) =>
-    shareName2Prop.set(removeNonRegLetter(value[0], NAME_CHAR_REG), value[1])
+export function prodSharedPlugin(ctx: FederationContext): PluginHooks {
+  const shareNames = new Set(
+    ctx.shared.map((value) =>
+      removeNonRegLetter(value[0] as string, NAME_CHAR_REG)
+    )
   )
-  let isHost
-  let isRemote
+  const isRemote = ctx.isRemote
+  const isHost = ctx.isHost && !ctx.isRemote
 
   return {
     name: 'originjs:shared-production',
-    virtualFile: {
-      __federation_fn_import: federation_fn_import
+    virtualFiles: {
+      __federation_fn_import: () =>
+        federation_fn_import.replace(
+          '__rf_var__moduleMap',
+          `{${ctx.shared
+            .filter((shareInfo: any) => shareInfo[1].generate)
+            .map(
+              ([name, info]: any) =>
+                `'${name}':{get:()=>()=>__federation_import(import.meta.ROLLUP_FILE_URL_${
+                  info.emitFile
+                }),import:${info.import}${
+                  info.requiredVersion
+                    ? `,requiredVersion:'${info.requiredVersion}'`
+                    : ''
+                }}`
+            )
+            .join(',')}}`
+        )
     },
     // The transform in remote-production only rewrites ESM `import ... from 'react'`.
     // Imports it never sees (CJS `require('react')` inside react-dom, react/jsx-runtime,
@@ -45,10 +58,7 @@ export function prodSharedPlugin(
     // Route every remaining import of a shared name through importShared as well.
     // The emitted shared chunk itself has no importer, so it still gets the real package.
     resolveId(source, importer) {
-      if (
-        importer &&
-        parsedOptions.prodShared.some((item) => item[0] === source)
-      ) {
+      if (importer && ctx.shared.some((item) => item[0] === source)) {
         return SHARED_IMPORT_PREFIX + source
       }
     },
@@ -65,18 +75,14 @@ export function prodSharedPlugin(
     },
 
     options(inputOptions) {
-      isRemote = !!parsedOptions.prodExpose.length
-      isHost =
-        !!parsedOptions.prodRemote.length && !parsedOptions.prodExpose.length
-
-      if (shareName2Prop.size) {
+      if (shareNames.size) {
         // remove item which is both in external and shared
         inputOptions.external = (
           inputOptions.external as (string | RegExp)[]
         )?.filter((item) => {
           if (item instanceof RegExp)
-            return ![...shareName2Prop.keys()].some((key) => item.test(key))
-          return !shareName2Prop.has(removeNonRegLetter(item, NAME_CHAR_REG))
+            return ![...shareNames].some((key) => item.test(key))
+          return !shareNames.has(removeNonRegLetter(item, NAME_CHAR_REG))
         })
       }
       return inputOptions
@@ -84,7 +90,7 @@ export function prodSharedPlugin(
 
     async buildStart() {
       // Cannot emit chunks after module loading has finished, so emitFile first.
-      if (parsedOptions.prodShared.length && isRemote) {
+      if (ctx.isShared && isRemote) {
         this.emitFile({
           name: '__federation_fn_import',
           type: 'chunk',
@@ -107,10 +113,10 @@ export function prodSharedPlugin(
       }
 
       const monoRepos: { arr: string[]; root: string | ConfigTypeSet }[] = []
-      const dirPaths: string[] = []
       const currentDir = resolve()
       //  try to get every module package.json file
-      for (const arr of parsedOptions.prodShared) {
+      for (const arr of ctx.shared as any[]) {
+        const dirPaths: string[] = []
         if (isHost && !arr[1].version && !arr[1].manuallyPackagePathSetting) {
           const packageJsonPath = (
             await this.resolve(`${arr[1].packagePath}/package.json`)
@@ -123,8 +129,7 @@ export function prodSharedPlugin(
           } else {
             arr[1].removed = true
             const dir = join(currentDir, 'node_modules', arr[0])
-            const dirStat = statSync(dir)
-            if (dirStat.isDirectory()) {
+            if (existsSync(dir) && statSync(dir).isDirectory()) {
               collectDirFn(dir, dirPaths)
             } else {
               this.error(`cant resolve "${arr[1].packagePath}"`)
@@ -142,9 +147,7 @@ export function prodSharedPlugin(
           }
         }
       }
-      parsedOptions.prodShared = parsedOptions.prodShared.filter(
-        (item) => !item[1].removed
-      )
+      ctx.shared = ctx.shared.filter((item: any) => !item[1].removed)
       // assign version to monoRepo
       if (monoRepos.length > 0) {
         for (const monoRepo of monoRepos) {
@@ -152,7 +155,7 @@ export function prodSharedPlugin(
             try {
               const idResolve = await this.resolve(id)
               if (idResolve?.id) {
-                (parsedOptions.prodShared as any[]).push([
+                ctx.shared.push([
                   `${monoRepo.root[0]}/${basename(id)}`,
                   {
                     id: idResolve?.id,
@@ -160,13 +163,22 @@ export function prodSharedPlugin(
                     shareScope: monoRepo.root[1].shareScope,
                     root: monoRepo.root
                   }
-                ])
+                ] as any)
               }
             } catch (e) {
               //    ignore
             }
           }
         }
+      }
+
+      for (const sharedInfo of ctx.shared as any[]) {
+        sharedInfo[1].emitFile = this.emitFile({
+          type: 'chunk',
+          id: sharedInfo[1].id ?? sharedInfo[1].packagePath,
+          preserveSignature: 'strict',
+          name: `__federation_shared_${sharedInfo[0]}`
+        })
       }
     },
 
@@ -177,28 +189,11 @@ export function prodSharedPlugin(
     },
 
     generateBundle(options, bundle) {
-      if (!isRemote) {
-        return
-      }
-      const needRemoveShared = new Set<string>()
-      for (const key in bundle) {
-        const chunk = bundle[key]
-        if (chunk.type === 'chunk') {
-          if (!isHost) {
-            const regRst = sharedFilePathReg.exec(chunk.fileName)
-            if (
-              regRst &&
-              shareName2Prop.get(removeNonRegLetter(regRst[1], NAME_CHAR_REG))
-                ?.generate === false
-            ) {
-              needRemoveShared.add(key)
-            }
-          }
-        }
-      }
-      if (needRemoveShared.size !== 0) {
-        for (const key of needRemoveShared) {
-          delete bundle[key]
+      // a remote can skip shipping its own copy of a shared package (generate: false)
+      if (!isRemote) return
+      for (const sharedInfo of ctx.shared as any[]) {
+        if (sharedInfo[1].generate === false && sharedInfo[1].emitFile) {
+          delete bundle[this.getFileName(sharedInfo[1].emitFile)]
         }
       }
     }
