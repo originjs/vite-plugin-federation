@@ -7,8 +7,8 @@
     "remote"
   ],
   "scripts": {
-    "build": "pnpm --parallel --filter \"./**\" build ",
-    "serve": "pnpm --parallel --filter \"./**\" serve",
+    "build": "pnpm --parallel --filter \"./*\" build ",
+    "serve": "pnpm --parallel --filter \"./*\" serve",
     "build:remotes": "pnpm --parallel --filter \"./remote\"  build",
     "serve:remotes": "pnpm --parallel --filter \"./remote\"  serve",
     "dev:hosts": "pnpm --filter \"./host\" dev",

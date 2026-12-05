@@ -9,12 +9,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "vue": "^3.2.45"
+    "vue": "^3.5.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^4.0.0",
+    "@vitejs/plugin-vue": "^6.1.1",
     "autoprefixer": "^10.3.2",
-    "vite": "^4.0.5",
+    "vite": "^7.3.8",
     "postcss": "^8.4.31"
   }
 }

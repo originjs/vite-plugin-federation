@@ -8,6 +8,6 @@
     "serve": "http-server . -p 5030 --cors='*'"
   },
   "devDependencies": {
-    "rollup": "^3.9.1"
+    "rollup": "^4.69.3"
   }
 }

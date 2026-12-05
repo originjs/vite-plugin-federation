@@ -2,8 +2,8 @@
   "name": "webpack-host",
   "private": true,
   "scripts": {
-    "build": "pnpm --parallel --filter \"./**\" build",
-    "serve": "pnpm --parallel --filter \"./**\" serve ",
+    "build": "pnpm --parallel --filter \"./*\" build",
+    "serve": "pnpm --parallel --filter \"./*\" serve ",
     "build:remotes": "pnpm --filter \"./remote\"  build",
     "serve:remotes": "pnpm --filter \"./remote\"  serve",
     "dev:hosts": "pnpm --filter \"./host\" dev",
