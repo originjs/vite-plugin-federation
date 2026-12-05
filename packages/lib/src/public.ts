@@ -13,41 +13,51 @@
 // SPDX-License-Identifier: MulanPSL-2.0
 // *****************************************************************************
 
-import type { ConfigTypeSet, RemotesConfig } from 'types'
+import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
 import type { ResolvedConfig } from 'vite'
-import { Remote } from './utils'
-// for generateBundle Hook replace
-export const EXPOSES_MAP = new Map()
-export const EXPOSES_KEY_MAP = new Map()
-export const SHARED = 'shared'
-export const DYNAMIC_LOADING_CSS = 'dynamicLoadingCss'
-export const DYNAMIC_LOADING_CSS_PREFIX = '__v__css__'
+import {
+  parseExposeOptions,
+  parseRemoteOptions,
+  parseSharedOptions,
+  Remote
+} from './utils'
+
 export const DEFAULT_ENTRY_FILENAME = 'remoteEntry.js'
-export const EXTERNALS: string[] = []
-export const ROLLUP = 'rollup'
-export const VITE = 'vite'
-export const builderInfo = {
-  builder: 'rollup',
-  version: '',
-  assetsDir: '',
-  isHost: false,
-  isRemote: false,
-  isShared: false
+
+// State of one federation() instance for one build. Created per build so that
+// several builds (or several plugin instances) in one process never share it.
+export interface FederationContext {
+  expose: (string | ConfigTypeSet)[]
+  remote: (string | ConfigTypeSet)[]
+  shared: (string | ConfigTypeSet)[]
+  remotes: Remote[]
+  isHost: boolean
+  isRemote: boolean
+  isShared: boolean
+  assetsDir: string
+  config?: ResolvedConfig
 }
-export const parsedOptions = {
-  prodExpose: [] as (string | ConfigTypeSet)[],
-  prodRemote: [] as (string | ConfigTypeSet)[],
-  prodShared: [] as (string | ConfigTypeSet)[],
-  devShared: [] as (string | ConfigTypeSet)[],
-  devExpose: [] as (string | ConfigTypeSet)[],
-  devRemote: [] as (string | ConfigTypeSet)[]
-}
-export const devRemotes: {
-  id: string
-  regexp: RegExp
-  config: RemotesConfig
-}[] = []
-export const prodRemotes: Remote[] = []
-export const viteConfigResolved: { config: ResolvedConfig | undefined } = {
-  config: undefined
+
+const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export function createContext(
+  options: VitePluginFederationOptions
+): FederationContext {
+  const expose = parseExposeOptions(options)
+  const remote = parseRemoteOptions(options)
+  const shared = parseSharedOptions(options)
+  return {
+    expose,
+    remote,
+    shared,
+    remotes: remote.map((item) => ({
+      id: item[0],
+      regexp: new RegExp(`^${escapeRegExp(item[0])}/.+`),
+      config: item[1]
+    })),
+    isHost: remote.length > 0,
+    isRemote: expose.length > 0,
+    isShared: shared.length > 0,
+    assetsDir: ''
+  }
 }

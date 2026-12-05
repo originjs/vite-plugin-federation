@@ -13,82 +13,56 @@
 // SPDX-License-Identifier: MulanPSL-2.0
 // *****************************************************************************
 
-import { resolve, parse, basename, extname, relative, dirname } from 'path'
-import {
-  getModuleMarker,
-  normalizePath,
-  parseExposeOptions,
-  removeNonRegLetter,
-  NAME_CHAR_REG
-} from '../utils'
-import {
-  builderInfo,
-  DYNAMIC_LOADING_CSS,
-  DYNAMIC_LOADING_CSS_PREFIX,
-  EXPOSES_MAP,
-  EXPOSES_KEY_MAP,
-  EXTERNALS,
-  parsedOptions,
-  SHARED,
-  viteConfigResolved
-} from '../public'
-import type { AcornNode, OutputAsset, OutputChunk } from 'rollup'
+import { basename, relative, dirname } from 'path'
+import { removeNonRegLetter, NAME_CHAR_REG } from '../utils'
+import type { FederationContext } from '../public'
+import type { OutputChunk } from 'rollup'
 import type { VitePluginFederationOptions } from 'types'
 import type { PluginHooks } from '../../types/pluginHooks'
-import MagicString from 'magic-string'
-import { walk } from 'estree-walker'
-import type { ResolvedConfig } from 'vite'
+
+// Final chunk file names are only known in generateBundle, so remoteEntry carries
+// one token per exposed module and generateBundle swaps in the real values.
+const exposePathToken = (i: number) => `__federation_expose_${i}__`
+const exposeCssToken = (i: number) => `__federation_expose_css_${i}__`
 
 export function prodExposePlugin(
-  options: VitePluginFederationOptions
+  options: VitePluginFederationOptions,
+  ctx: FederationContext
 ): PluginHooks {
-  let moduleMap = ''
-  const hasOptions = parsedOptions.prodExpose.some((expose) => {
-    return expose[0] === parseExposeOptions(options)[0]?.[0]
-  })
-  if (!hasOptions) {
-    parsedOptions.prodExpose = Array.prototype.concat(
-      parsedOptions.prodExpose,
-      parseExposeOptions(options)
-    )
-  }
-  // exposes module
-  for (const item of parseExposeOptions(options)) {
-    const moduleName = getModuleMarker(`\${${item[0]}}`, SHARED)
-    EXTERNALS.push(moduleName)
-    const exposeFilepath = normalizePath(resolve(item[1].import))
-    EXPOSES_MAP.set(item[0], exposeFilepath)
-    EXPOSES_KEY_MAP.set(
-      item[0],
-      `__federation_expose_${removeNonRegLetter(item[0], NAME_CHAR_REG)}`
-    )
-    moduleMap += `\n"${item[0]}":()=>{
-      ${DYNAMIC_LOADING_CSS}('${DYNAMIC_LOADING_CSS_PREFIX}${exposeFilepath}', ${item[1].dontAppendStylesToHead}, '${item[0]}')
-      return __federation_import('\${__federation_expose_${item[0]}}').then(module =>Object.keys(module).every(item => exportSet.has(item)) ? () => module.default : () => module)},`
-  }
+  const remoteEntryId = `__remoteEntryHelper__${options.filename}`
+  let remoteEntryRef: string | undefined
 
-  // let viteConfigResolved: ResolvedConfig
-
-  return {
-    name: 'originjs:expose-production',
-    virtualFile: {
-      // code generated for remote
-      // language=JS
-      [`__remoteEntryHelper__${options.filename}`]: `
+  const remoteEntryCode = () => {
+    const moduleMap = ctx.expose
+      .map(
+        ([key, config]: any, i) => `
+${JSON.stringify(key)}:()=>{
+  dynamicLoadingCss('${exposeCssToken(
+    i
+  )}', ${!!config.dontAppendStylesToHead}, ${JSON.stringify(key)})
+  return __federation_import('${exposePathToken(
+    i
+  )}').then(module =>Object.keys(module).every(item => exportSet.has(item)) ? () => module.default : () => module)},`
+      )
+      .join('')
+    // language=JS
+    return `
       const currentImports = {}
       const exportSet = new Set(['Module', '__esModule', 'default', '_export_sfc']);
       let moduleMap = {${moduleMap}}
       const seen = {}
-      export const ${DYNAMIC_LOADING_CSS} = (cssFilePaths, dontAppendStylesToHead, exposeItemName) => {
+      export const dynamicLoadingCss = (cssFilePaths, dontAppendStylesToHead, exposeItemName) => {
+        if (!cssFilePaths.length) return;
         const metaUrl = import.meta.url;
         if (typeof metaUrl === 'undefined') {
           console.warn('The remote style takes effect only when the build.target option in the vite.config.ts file is higher than that of "es2020".');
           return;
         }
 
-        const curUrl = metaUrl.substring(0, metaUrl.lastIndexOf('${options.filename}'));
-        const base = __VITE_BASE_PLACEHOLDER__;
-        const assetsDir = __VITE_ASSETS_DIR_PLACEHOLDER__;
+        const curUrl = metaUrl.substring(0, metaUrl.lastIndexOf(${JSON.stringify(
+          options.filename
+        )}));
+        const base = ${JSON.stringify(ctx.config?.base || '')};
 
         cssFilePaths.forEach(cssPath => {
          let href = '';
@@ -116,9 +90,11 @@ export function prodExposePlugin(
          } else {
            href = cssPath;
          }
-         
+
           if (dontAppendStylesToHead) {
-            const key = 'css__${options.name}__' + exposeItemName;
+            const key = 'css__' + ${JSON.stringify(
+              options.name
+            )} + '__' + exposeItemName;
             window[key] = window[key] || [];
             window[key].push(href);
             return;
@@ -152,179 +128,86 @@ export function prodExposePlugin(
           }
         });
       }`
-    },
+  }
 
-    configResolved(config: ResolvedConfig) {
-      if (config) {
-        viteConfigResolved.config = config
-      }
-    },
+  return {
+    name: 'originjs:expose-production',
+    virtualFiles: { [remoteEntryId]: remoteEntryCode },
 
     buildStart() {
       // if we don't expose any modules, there is no need to emit file
-      if (parsedOptions.prodExpose.length > 0) {
-        this.emitFile({
-          fileName: `${
-            builderInfo.assetsDir ? builderInfo.assetsDir + '/' : ''
-          }${options.filename}`,
+      if (!ctx.isRemote) return
+      remoteEntryRef = this.emitFile({
+        fileName: `${ctx.assetsDir ? ctx.assetsDir + '/' : ''}${
+          options.filename
+        }`,
+        type: 'chunk',
+        id: remoteEntryId,
+        preserveSignature: 'strict'
+      })
+      for (const expose of ctx.expose as any[]) {
+        expose[1].emitFile = this.emitFile({
           type: 'chunk',
-          id: `__remoteEntryHelper__${options.filename}`,
-          preserveSignature: 'strict'
+          id: expose[1].import,
+          name: `__federation_expose_${removeNonRegLetter(
+            expose[0],
+            NAME_CHAR_REG
+          )}`,
+          preserveSignature: 'allow-extension'
         })
       }
     },
 
     generateBundle(_options, bundle) {
-      // replace import absolute path to chunk's fileName in remoteEntry.js
-      let remoteEntryChunk
-      for (const file in bundle) {
-        const chunk = bundle[file] as OutputChunk
-        if (
-          chunk?.facadeModuleId ===
-          `\0virtual:__remoteEntryHelper__${options.filename}`
-        ) {
-          remoteEntryChunk = chunk
-          break
+      if (!remoteEntryRef) return
+      const remoteEntryChunk = bundle[
+        this.getFileName(remoteEntryRef)
+      ] as OutputChunk
+      const config = ctx.config
+      const base = config?.base?.replace(/\/+$/, '')
+      const cssFiles = Object.keys(bundle).filter((name) =>
+        name.endsWith('.css')
+      )
+
+      // css files the chunk (and everything it imports) needs
+      const cssOf = (chunk: OutputChunk): string[] => {
+        // when build.cssCodeSplit: false, all files are aggregated into style.xxxxxxxx.css
+        if (config && !config.build.cssCodeSplit) return cssFiles
+        const css = new Set<string>()
+        const visited = new Set<string>()
+        const visit = (fileName: string) => {
+          const dep = bundle[fileName] as any
+          if (visited.has(fileName) || dep?.type !== 'chunk') return
+          visited.add(fileName)
+          for (const cssFile of dep.viteMetadata?.importedCss ?? []) {
+            if (bundle[cssFile]) css.add(cssFile)
+          }
+          dep.imports.forEach(visit)
         }
+        visit(chunk.fileName)
+        return [...css]
       }
-      // placeholder replace
-      if (remoteEntryChunk) {
-        // 替换 base 和 assetsDir 占位符
-        remoteEntryChunk.code = remoteEntryChunk.code
-          .replace(
-            '__VITE_BASE_PLACEHOLDER__',
-            `'${viteConfigResolved.config?.base || ''}'`
-          )
-          .replace(
-            '__VITE_ASSETS_DIR_PLACEHOLDER__',
-            `'${viteConfigResolved.config?.build?.assetsDir || ''}'`
-          )
 
-        const filepathMap = new Map()
-        const getFilename = (name) => parse(parse(name).name).name
-        const cssBundlesMap: Map<string, OutputAsset | OutputChunk> =
-          Object.keys(bundle)
-            .filter((name) => extname(name) === '.css')
-            .reduce((res, name) => {
-              const filename = getFilename(name)
-              res.set(filename, bundle[name])
-              return res
-            }, new Map())
-        remoteEntryChunk.code = remoteEntryChunk.code.replace(
-          new RegExp(`(["'])${DYNAMIC_LOADING_CSS_PREFIX}.*?\\1`, 'g'),
-          (str) => {
-            // when build.cssCodeSplit: false, all files are aggregated into style.xxxxxxxx.css
-            if (
-              viteConfigResolved.config &&
-              !viteConfigResolved.config.build.cssCodeSplit
-            ) {
-              if (cssBundlesMap.size) {
-                return `[${[...cssBundlesMap.values()]
-                  .map((cssBundle) =>
-                    JSON.stringify(basename(cssBundle.fileName))
-                  )
-                  .join(',')}]`
-              } else {
-                return '[]'
-              }
-            }
-            const filepath = str.slice(
-              (`'` + DYNAMIC_LOADING_CSS_PREFIX).length,
-              -1
-            )
-            if (!filepath || !filepath.length) return str
-            let fileBundle = filepathMap.get(filepath)
-            if (!fileBundle) {
-              fileBundle = Object.values(bundle).find(
-                (b) => 'facadeModuleId' in b && b.facadeModuleId === filepath
-              )
-              if (fileBundle) filepathMap.set(filepath, fileBundle)
-              else return str
-            }
-            const depCssFiles: Set<string> = new Set()
-            const addDepCss = (bundleName) => {
-              const theBundle = bundle[bundleName] as any
-              if (theBundle && theBundle.viteMetadata) {
-                for (const cssFileName of theBundle.viteMetadata.importedCss.values()) {
-                  const cssBundle = cssBundlesMap.get(getFilename(cssFileName))
-                  if (cssBundle) {
-                    depCssFiles.add(cssBundle.fileName)
-                  }
-                }
-              }
-              if (theBundle && theBundle.imports && theBundle.imports.length) {
-                theBundle.imports.forEach((name) => addDepCss(name))
-              }
-            }
-
-            ;[fileBundle.fileName, ...fileBundle.imports].forEach(addDepCss)
-
-            return `[${[...depCssFiles]
-              .map((d) => JSON.stringify(basename(d)))
-              .join(',')}]`
-          }
-        )
-
-        // replace the export file placeholder path to final chunk path
-        for (const expose of parseExposeOptions(options)) {
-          const module = Object.keys(bundle).find((module) => {
-            const chunk = bundle[module]
-            return chunk.name === EXPOSES_KEY_MAP.get(expose[0])
-          })
-
-          if (module) {
-            const chunk = bundle[module]
-            const fileRelativePath = relative(
-              dirname(remoteEntryChunk.fileName),
-              chunk.fileName
-            )
-            const slashPath = fileRelativePath.replace(/\\/g, '/')
-            remoteEntryChunk.code = remoteEntryChunk.code.replace(
-              `\${__federation_expose_${expose[0]}}`,
-              viteConfigResolved.config?.base?.replace(/\/+$/, '')
-                ? [
-                    viteConfigResolved.config.base.replace(/\/+$/, ''),
-                    viteConfigResolved.config.build?.assetsDir?.replace(
-                      /\/+$/,
-                      ''
-                    ),
-                    slashPath
-                  ]
-                    .filter(Boolean)
-                    .join('/')
-                : `./${slashPath}`
-            )
-          }
-        }
-
-        // remove all __f__dynamic_loading_css__ after replace
-        let ast: AcornNode | null = null
-        try {
-          ast = this.parse(remoteEntryChunk.code)
-        } catch (err) {
-          console.error(err)
-        }
-        if (!ast) {
-          return
-        }
-        const magicString = new MagicString(remoteEntryChunk.code)
-        // let cssFunctionName: string = DYNAMIC_LOADING_CSS
-        walk(ast, {
-          enter(node: any) {
-            if (
-              node &&
-              node.type === 'CallExpression' &&
-              typeof node.arguments[0]?.value === 'string' &&
-              node.arguments[0]?.value.indexOf(
-                `${DYNAMIC_LOADING_CSS_PREFIX}`
-              ) > -1
-            ) {
-              magicString.remove(node.start, node.end + 1)
-            }
-          }
-        })
-        remoteEntryChunk.code = magicString.toString()
-      }
+      let code = remoteEntryChunk.code
+      ;(ctx.expose as any[]).forEach((expose, i) => {
+        const chunk = bundle[
+          this.getFileName(expose[1].emitFile)
+        ] as OutputChunk
+        const slashPath = relative(
+          dirname(remoteEntryChunk.fileName),
+          chunk.fileName
+        ).replace(/\\/g, '/')
+        const importPath = base
+          ? [base, config?.build?.assetsDir?.replace(/\/+$/, ''), slashPath]
+              .filter(Boolean)
+              .join('/')
+          : `./${slashPath}`
+        const css = JSON.stringify(cssOf(chunk).map((file) => basename(file)))
+        code = code
+          .replace(exposePathToken(i), () => importPath)
+          .replace(new RegExp(`(["'])${exposeCssToken(i)}\\1`), () => css)
+      })
+      remoteEntryChunk.code = code
     }
   }
 }

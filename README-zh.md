@@ -434,8 +434,6 @@ shared: {
 
 > 注意：这是一个虚拟模块，关于 Vite 虚拟模块请参考：https://vite.dev/guide/api-plugin#virtual-modules-convention
 
-⚠️ 只有当 `remotes` 中至少配置了一个远程模块时才会生成该模块。如果是空的 `remotes: {}`，页面会报错 `ReferenceError: __rf_placeholder__shareScope is not defined`。
-
 ### API `virtual:__federation__`
 
 使用 `virtual:__federation__` 模块中的方法，可以实现远程应用的动态加载。
@@ -709,10 +707,6 @@ export default defineConfig({
   },
 })
 ```
-
-### `ReferenceError: __rf_placeholder__shareScope is not defined`
-
-Host 端的 `remotes` 中没有任何远程模块。请至少配置一个远程模块，即使远程模块是通过 [`virtual:__federation__`](#使用-virtual__federation__-在运行时添加远程模块) 在运行时添加的。
 
 ### error TS2307: Cannot find module
 在 d.ts 文件中添加声明，例如

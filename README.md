@@ -423,8 +423,6 @@ It is not always possible to define the list of remote applications in advance i
 
 > Note: This is a virtual module, for a deeper understanding of virtual modules in Vite, see: https://vite.dev/guide/api-plugin#virtual-modules-convention
 
-⚠️ The module is only generated when `remotes` contains at least one remote. With an empty `remotes: {}` the page fails with `ReferenceError: __rf_placeholder__shareScope is not defined`.
-
 ### API `virtual:__federation__`
 
 Using methods from the `virtual:__federation__` module, you can implement dynamic loading of a remote application.
@@ -727,10 +725,6 @@ export default defineConfig({
   },
 })
 ```
-
-### `ReferenceError: __rf_placeholder__shareScope is not defined`
-
-The host has no remote in `remotes`. Configure at least one remote, also when the remotes are added at runtime with [`virtual:__federation__`](#runtime-add-remotes-with-virtual__federation__).
 
 ### error TS2307: Cannot find module
 Add declarations in the d.ts file, like this

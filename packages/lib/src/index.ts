@@ -13,70 +13,56 @@
 // SPDX-License-Identifier: MulanPSL-2.0
 // *****************************************************************************
 
-import type {
-  ConfigEnv,
-  Plugin,
-  UserConfig,
-  ViteDevServer,
-  ResolvedConfig
-} from 'vite'
-import virtual from '@rollup/plugin-virtual'
+import type { Plugin } from 'vite'
 import { dirname } from 'path'
-import { prodRemotePlugin } from './prod/remote-production'
 import type { VitePluginFederationOptions } from '../types'
-import { builderInfo, DEFAULT_ENTRY_FILENAME, parsedOptions } from './public'
 import type { PluginHooks } from '../types/pluginHooks'
-import type { ModuleInfo } from 'rollup'
+import { createContext, DEFAULT_ENTRY_FILENAME } from './public'
 import { prodSharedPlugin } from './prod/shared-production'
 import { prodExposePlugin } from './prod/expose-production'
-import { devSharedPlugin } from './dev/shared-development'
+import { prodRemotePlugin } from './prod/remote-production'
 import { devRemotePlugin } from './dev/remote-development'
-import { devExposePlugin } from './dev/expose-development'
 
+const VIRTUAL_PREFIX = '\0virtual:'
+
+// One plugin that forwards to the build or dev sub-plugins: which set applies is
+// only known once Vite calls `config` (or Rollup calls `options`).
 export default function federation(
   options: VitePluginFederationOptions
 ): Plugin {
-  options.filename = options.filename
-    ? options.filename
-    : DEFAULT_ENTRY_FILENAME
+  options.filename = options.filename || DEFAULT_ENTRY_FILENAME
 
+  let ctx: ReturnType<typeof createContext> | undefined
   let pluginList: PluginHooks[] = []
-  let virtualMod
-  let registerCount = 0
+  let virtualFiles: NonNullable<PluginHooks['virtualFiles']> = {}
 
-  function registerPlugins(mode: string, command: string) {
-    if (mode === 'production' || command === 'build') {
-      pluginList = [
-        prodSharedPlugin(options),
-        prodExposePlugin(options),
-        prodRemotePlugin(options)
-      ]
-    } else if (mode === 'development' || command === 'serve') {
-      pluginList = [
-        devSharedPlugin(options),
-        devExposePlugin(options),
-        devRemotePlugin(options)
-      ]
-    } else {
-      pluginList = []
+  function registerPlugins(isBuild: boolean) {
+    ctx = createContext(options)
+    pluginList = isBuild
+      ? [
+          prodSharedPlugin(ctx),
+          prodExposePlugin(options, ctx),
+          prodRemotePlugin(options, ctx)
+        ]
+      : [devRemotePlugin(options, ctx)]
+    virtualFiles = Object.assign({}, ...pluginList.map((p) => p.virtualFiles))
+    return ctx
+  }
+
+  // call a hook on every sub-plugin in order, awaiting async ones
+  async function each(thisArg: unknown, hook: string, args: unknown[]) {
+    for (const plugin of pluginList) {
+      await (plugin[hook] as any)?.apply(thisArg, args)
     }
-    builderInfo.isHost = !!(
-      parsedOptions.prodRemote.length || parsedOptions.devRemote.length
-    )
-    builderInfo.isRemote = !!(
-      parsedOptions.prodExpose.length || parsedOptions.devExpose.length
-    )
-    builderInfo.isShared = !!(
-      parsedOptions.prodShared.length || parsedOptions.devShared.length
-    )
+  }
 
-    let virtualFiles = {}
-    pluginList.forEach((plugin) => {
-      if (plugin.virtualFile) {
-        virtualFiles = Object.assign(virtualFiles, plugin.virtualFile)
-      }
-    })
-    virtualMod = virtual(virtualFiles)
+  // first non-null result wins
+  async function first(thisArg: unknown, hook: string, args: unknown[]) {
+    for (const plugin of pluginList) {
+      const result = await (plugin[hook] as any)?.apply(thisArg, args)
+      if (result) return result
+    }
+    return null
   }
 
   return {
@@ -85,12 +71,9 @@ export default function federation(
     // vite:css-post plugin will summarize all the styles in the style.xxxxxx.css file
     // so, this plugin need run after vite:css-post in post plugin list
     enforce: 'post',
-    // apply:'build',
     options(_options) {
-      // rollup doesnt has options.mode and options.command
-      if (!registerCount++) {
-        registerPlugins((options.mode = options.mode ?? 'production'), '')
-      }
+      // plain Rollup has no `config` hook and always builds
+      if (!ctx) registerPlugins(true)
 
       if (typeof _options.input === 'string') {
         _options.input = { index: _options.input }
@@ -104,97 +87,46 @@ export default function federation(
       }
       return _options
     },
-    config(config: UserConfig, env: ConfigEnv) {
-      options.mode = options.mode ?? env.mode
-      registerPlugins(options.mode, env.command)
-      registerCount++
-      for (const pluginHook of pluginList) {
-        pluginHook.config?.call(this, config, env)
-      }
-
-      // only run when builder is vite,rollup doesnt has hook named `config`
-      builderInfo.builder = 'vite'
-      builderInfo.assetsDir = config?.build?.assetsDir ?? 'assets'
+    async config(config, env) {
+      registerPlugins(env.command === 'build').assetsDir =
+        config?.build?.assetsDir ?? 'assets'
+      await each(this, 'config', [config, env])
     },
-    configureServer(server: ViteDevServer) {
-      for (const pluginHook of pluginList) {
-        pluginHook.configureServer?.call(this, server)
-      }
+    configResolved(config) {
+      ctx!.config = config
     },
-    configResolved(config: ResolvedConfig) {
-      for (const pluginHook of pluginList) {
-        pluginHook.configResolved?.call(this, config)
-      }
-    },
-    buildStart(inputOptions) {
-      for (const pluginHook of pluginList) {
-        pluginHook.buildStart?.call(this, inputOptions)
-      }
+    async buildStart(inputOptions) {
+      await each(this, 'buildStart', [inputOptions])
     },
 
     // 'pre' so shared names are claimed before vite:resolve maps them to node_modules
     resolveId: {
       order: 'pre',
-      async handler(...args) {
-        const v = virtualMod.resolveId.call(this, ...args)
-        if (v) {
-          return v
+      async handler(source, ...args) {
+        const name = source.replace(/^\0?virtual:/, '')
+        if (name in virtualFiles) {
+          return { id: VIRTUAL_PREFIX + name, moduleSideEffects: true }
         }
-        for (const pluginHook of pluginList) {
-          const result = (pluginHook.resolveId as any)?.call(this, ...args)
-          if (result) {
-            return result
-          }
-        }
-        if (args[0] === '\0virtual:__federation_fn_import') {
-          return {
-            id: '\0virtual:__federation_fn_import',
-            moduleSideEffects: true
-          }
-        }
-        if (args[0] === '__federation_fn_satisfy') {
+        if (source === '__federation_fn_satisfy') {
           const federationId = (
             await this.resolve('@originjs/vite-plugin-federation')
           )?.id
           return await this.resolve(`${dirname(federationId!)}/satisfy.mjs`)
         }
-        if (args[0] === 'virtual:__federation__') {
-          return {
-            id: '\0virtual:__federation__',
-            moduleSideEffects: true
-          }
-        }
-        return null
+        return first(this, 'resolveId', [source, ...args])
       }
     },
 
-    load(...args) {
-      const v = virtualMod.load.call(this, ...args)
-      if (v) {
-        return v
+    async load(id, ...args) {
+      if (id.startsWith(VIRTUAL_PREFIX)) {
+        const name = id.slice(VIRTUAL_PREFIX.length)
+        if (name in virtualFiles) return virtualFiles[name].call(this)
       }
-      for (const pluginHook of pluginList) {
-        const result = (pluginHook.load as any)?.call(this, ...args)
-        if (result) {
-          return result
-        }
-      }
-      return null
+      return first(this, 'load', [id, ...args])
     },
 
-    transform(code: string, id: string) {
-      for (const pluginHook of pluginList) {
-        const result = pluginHook.transform?.call(this, code, id)
-        if (result) {
-          return result
-        }
-      }
-      return code
-    },
-    moduleParsed(moduleInfo: ModuleInfo): void {
-      for (const pluginHook of pluginList) {
-        pluginHook.moduleParsed?.call(this, moduleInfo)
-      }
+    async transform(code, id) {
+      return first(this, 'transform', [code, id])
     },
 
     outputOptions(outputOptions) {
@@ -204,25 +136,8 @@ export default function federation(
       return outputOptions
     },
 
-    renderChunk(code, chunkInfo, _options) {
-      for (const pluginHook of pluginList) {
-        const result = pluginHook.renderChunk?.call(
-          this,
-          code,
-          chunkInfo,
-          _options
-        )
-        if (result) {
-          return result
-        }
-      }
-      return null
-    },
-
-    generateBundle: function (_options, bundle, isWrite) {
-      for (const pluginHook of pluginList) {
-        pluginHook.generateBundle?.call(this, _options, bundle, isWrite)
-      }
+    async generateBundle(...args) {
+      await each(this, 'generateBundle', args)
     }
   }
 }

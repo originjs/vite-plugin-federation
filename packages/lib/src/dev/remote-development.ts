@@ -19,32 +19,20 @@ import { walk } from 'estree-walker'
 import MagicString from 'magic-string'
 import { readFileSync } from 'fs'
 import { posix } from 'path'
-import type { AcornNode, TransformPluginContext } from 'rollup'
-import type { ViteDevServer } from '../../types/viteDevServer'
-import {
-  createRemotesMap,
-  getFileExtname,
-  getModuleMarker,
-  normalizePath,
-  parseRemoteOptions,
-  REMOTE_FROM_PARAMETER
-} from '../utils'
-import { builderInfo, parsedOptions, devRemotes } from '../public'
+import type { AcornNode, PluginContext, TransformPluginContext } from 'rollup'
+import { getFileExtname, normalizePath, REMOTE_FROM_PARAMETER } from '../utils'
+import type { FederationContext } from '../public'
 import type { PluginHooks } from '../../types/pluginHooks'
+import {
+  remoteRuntimeCode,
+  rewriteRemoteImport,
+  RUNTIME_IMPORT
+} from '../remote'
 
 export function devRemotePlugin(
-  options: VitePluginFederationOptions
+  options: VitePluginFederationOptions,
+  ctx: FederationContext
 ): PluginHooks {
-  parsedOptions.devRemote = parseRemoteOptions(options)
-  // const remotes: { id: string; regexp: RegExp; config: RemotesConfig }[] = []
-  for (const item of parsedOptions.devRemote) {
-    devRemotes.push({
-      id: item[0],
-      regexp: new RegExp(`^${item[0]}/.+?`),
-      config: item[1]
-    })
-  }
-
   const needHandleFileType = [
     '.js',
     '.ts',
@@ -55,158 +43,44 @@ export function devRemotePlugin(
     '.vue',
     '.svelte'
   ]
-  options.transformFileTypes = (options.transformFileTypes ?? [])
-    .concat(needHandleFileType)
-    .map((item) => item.toLowerCase())
-  const transformFileTypeSet = new Set(options.transformFileTypes)
-  let viteDevServer: ViteDevServer
+  const transformFileTypeSet = new Set(
+    (options.transformFileTypes ?? [])
+      .concat(needHandleFileType)
+      .map((item) => item.toLowerCase())
+  )
+  const remoteIds = ctx.remotes.map((r) => r.id)
+
   return {
     name: 'originjs:remote-development',
-    virtualFile: options.remotes
-      ? {
-          __federation__: `
-${createRemotesMap(devRemotes)}
-const loadJS = async (url, fn) => {
-  const resolvedUrl = typeof url === 'function' ? await url() : url;
-  const script = document.createElement('script')
-  script.type = 'text/javascript';
-  script.onload = fn;
-  script.src = resolvedUrl;
-  document.getElementsByTagName('head')[0].appendChild(script);
-}
-function get(name, ${REMOTE_FROM_PARAMETER}){
-  return import(/* @vite-ignore */ name).then(module => ()=> {
-    if (${REMOTE_FROM_PARAMETER} === 'webpack') {
-      return Object.prototype.toString.call(module).indexOf('Module') > -1 && module.default ? module.default : module
-    }
-    return module
-  })
-}
-const wrapShareScope = ${REMOTE_FROM_PARAMETER} => {
-  return {
-    ${getModuleMarker('shareScope')}
-  }
-}
-const initMap = Object.create(null);
-async function __federation_method_ensure(remoteId) {
-  const remote = remotesMap[remoteId];
-  if (!remote.inited) {
-    if ('var' === remote.format) {
-      // loading js with script tag
-      return new Promise(resolve => {
-        const callback = () => {
-          if (!remote.inited) {
-            remote.lib = window[remoteId];
-            remote.lib.init(wrapShareScope(remote.from))
-            remote.inited = true;
-          }
-          resolve(remote.lib);
+    virtualFiles: {
+      async __federation__(this: PluginContext) {
+        if (ctx.isHost && !ctx.isRemote) {
+          await resolveSharedVersions.call(this, ctx.shared)
         }
-        return loadJS(remote.url, callback);
-      });
-    } else if (['esm', 'systemjs'].includes(remote.format)) {
-      // loading js with import(...)
-      return new Promise((resolve, reject) => {
-        const getUrl = typeof remote.url === 'function' ? remote.url : () => Promise.resolve(remote.url);
-        getUrl().then(url => {
-          import(/* @vite-ignore */ url).then(lib => {
-            if (!remote.inited) {
-              const shareScope = wrapShareScope(remote.from)
-              lib.init(shareScope);
-              remote.lib = lib;
-              remote.lib.init(shareScope);
-              remote.inited = true;
-            }
-            resolve(remote.lib);
-          }).catch(reject)
-        })
-      })
-    }
-  } else {
-    return remote.lib;
-  }
-}
-
-function __federation_method_unwrapDefault(module) {
-  return (module?.__esModule || module?.[Symbol.toStringTag] === 'Module')?module.default:module
-}
-
-function __federation_method_wrapDefault(module ,need){
-  if (!module?.default && need) {
-    let obj = Object.create(null);
-    obj.default = module;
-    obj.__esModule = true;
-    return obj;
-  }
-  return module; 
-}
-
-function __federation_method_getRemote(remoteName,  componentName){
-  return __federation_method_ensure(remoteName).then((remote) => remote.get(componentName).then(factory => factory()));
-}
-
-function __federation_method_setRemote(remoteName, remoteConfig) {
-  remotesMap[remoteName] = remoteConfig;
-}
-export {__federation_method_ensure, __federation_method_getRemote , __federation_method_setRemote , __federation_method_unwrapDefault , __federation_method_wrapDefault}
-;`
-        }
-      : { __federation__: '' },
+        const scopeCode = await devSharedScopeCode.call(this, ctx.shared)
+        return remoteRuntimeCode(
+          ctx.remotes,
+          scopeCode.join(','),
+          options.shareScope || 'default'
+        )
+      }
+    },
     config(config: UserConfig) {
       // need to include remotes in the optimizeDeps.exclude
-      if (parsedOptions.devRemote.length) {
-        const excludeRemotes: string[] = []
-        parsedOptions.devRemote.forEach((item) => excludeRemotes.push(item[0]))
-        let optimizeDeps = config.optimizeDeps
-        if (!optimizeDeps) {
-          optimizeDeps = config.optimizeDeps = {}
-        }
-        if (!optimizeDeps.exclude) {
-          optimizeDeps.exclude = []
-        }
-        optimizeDeps.exclude = optimizeDeps.exclude.concat(excludeRemotes)
+      if (remoteIds.length) {
+        config.optimizeDeps ??= {}
+        config.optimizeDeps.exclude = (
+          config.optimizeDeps.exclude ?? []
+        ).concat(remoteIds)
       }
     },
-
-    configureServer(server: ViteDevServer) {
-      // get moduleGraph for dev mode dynamic reference
-      viteDevServer = server
-    },
-    async transform(this: TransformPluginContext, code: string, id: string) {
-      if (builderInfo.isHost && !builderInfo.isRemote) {
-        for (const arr of parsedOptions.devShared) {
-          if (!arr[1].version && !arr[1].manuallyPackagePathSetting) {
-            const packageJsonPath = (
-              await this.resolve(`${arr[0]}/package.json`)
-            )?.id
-            if (!packageJsonPath) {
-              this.error(
-                `No description file or no version in description file (usually package.json) of ${arr[0]}(${packageJsonPath}). Add version to description file, or manually specify version in shared config.`
-              )
-            } else {
-              const json = JSON.parse(
-                readFileSync(packageJsonPath, { encoding: 'utf-8' })
-              )
-              arr[1].version = json.version
-            }
-          }
-        }
-      }
-
-      if (id === '\0virtual:__federation__') {
-        const scopeCode = await devSharedScopeCode.call(
-          this,
-          parsedOptions.devShared
-        )
-        return code.replace(getModuleMarker('shareScope'), scopeCode.join(','))
-      }
-
+    transform(this: TransformPluginContext, code: string, id: string) {
       // ignore some not need to handle file types
       const fileExtname = getFileExtname(id)
       if (!transformFileTypeSet.has((fileExtname ?? '').toLowerCase())) {
         return
       }
-
+      if (!remoteIds.some((name) => code.includes(name))) return
       let ast: AcornNode | null = null
       try {
         ast = this.parse(code)
@@ -216,175 +90,60 @@ export {__federation_method_ensure, __federation_method_getRemote , __federation
       if (!ast) {
         return null
       }
-
       const magicString = new MagicString(code)
-      const hasStaticImported = new Map<string, string>()
-
+      const seenRemotes = new Set<string>()
       let requiresRuntime = false
-      let manualRequired: any = null // set static import if exists
       walk(ast, {
         enter(node: any) {
           if (
-            node.type === 'ImportDeclaration' &&
-            node.source?.value === 'virtual:__federation__'
+            rewriteRemoteImport(node, magicString, ctx.remotes, seenRemotes)
           ) {
-            manualRequired = node
-          }
-
-          if (
-            (node.type === 'ImportExpression' ||
-              node.type === 'ImportDeclaration' ||
-              node.type === 'ExportNamedDeclaration') &&
-            node.source?.value?.indexOf('/') > -1
-          ) {
-            const moduleId = node.source.value
-            const remote = devRemotes.find((r) => r.regexp.test(moduleId))
-            const needWrap = remote?.config.from === 'vite'
-            if (remote) {
-              requiresRuntime = true
-              const modName = `.${moduleId.slice(remote.id.length)}`
-              switch (node.type) {
-                case 'ImportExpression': {
-                  magicString.overwrite(
-                    node.start,
-                    node.end,
-                    `__federation_method_getRemote(${JSON.stringify(
-                      remote.id
-                    )} , ${JSON.stringify(
-                      modName
-                    )}).then(module=>__federation_method_wrapDefault(module, ${needWrap}))`
-                  )
-                  break
-                }
-                case 'ImportDeclaration': {
-                  if (node.specifiers?.length) {
-                    const afterImportName = `__federation_var_${moduleId.replace(
-                      /[@/\\.-]/g,
-                      ''
-                    )}`
-                    if (!hasStaticImported.has(moduleId)) {
-                      magicString.overwrite(
-                        node.start,
-                        node.end,
-                        `const ${afterImportName} = await __federation_method_getRemote(${JSON.stringify(
-                          remote.id
-                        )} , ${JSON.stringify(modName)});`
-                      )
-                      hasStaticImported.set(moduleId, afterImportName)
-                    }
-                    let deconstructStr = ''
-                    node.specifiers.forEach((spec) => {
-                      // default import , like import a from 'lib'
-                      if (spec.type === 'ImportDefaultSpecifier') {
-                        magicString.appendRight(
-                          node.end,
-                          `\n let ${spec.local.name} = __federation_method_unwrapDefault(${afterImportName}) `
-                        )
-                      } else if (spec.type === 'ImportSpecifier') {
-                        //  like import {a as b} from 'lib'
-                        const importedName = spec.imported.name
-                        const localName = spec.local.name
-                        deconstructStr += `${
-                          importedName === localName
-                            ? localName
-                            : `${importedName} : ${localName}`
-                        },`
-                      } else if (spec.type === 'ImportNamespaceSpecifier') {
-                        //  like import * as a from 'lib'
-                        magicString.appendRight(
-                          node.end,
-                          `let {${spec.local.name}} = ${afterImportName}`
-                        )
-                      }
-                    })
-                    if (deconstructStr.length > 0) {
-                      magicString.appendRight(
-                        node.end,
-                        `\n let {${deconstructStr.slice(
-                          0,
-                          -1
-                        )}} = ${afterImportName}`
-                      )
-                    }
-                  }
-                  break
-                }
-                case 'ExportNamedDeclaration': {
-                  // handle export like export {a} from 'remotes/lib'
-                  const afterImportName = `__federation_var_${moduleId.replace(
-                    /[@/\\.-]/g,
-                    ''
-                  )}`
-                  if (!hasStaticImported.has(moduleId)) {
-                    hasStaticImported.set(moduleId, afterImportName)
-                    magicString.overwrite(
-                      node.start,
-                      node.end,
-                      `const ${afterImportName} = await __federation_method_getRemote(${JSON.stringify(
-                        remote.id
-                      )} , ${JSON.stringify(modName)});`
-                    )
-                  }
-                  if (node.specifiers.length > 0) {
-                    const specifiers = node.specifiers
-                    let exportContent = ''
-                    let deconstructContent = ''
-                    specifiers.forEach((spec) => {
-                      const localName = spec.local.name
-                      const exportName = spec.exported.name
-                      const variableName = `${afterImportName}_${localName}`
-                      deconstructContent = deconstructContent.concat(
-                        `${localName}:${variableName},`
-                      )
-                      exportContent = exportContent.concat(
-                        `${variableName} as ${exportName},`
-                      )
-                    })
-                    magicString.append(
-                      `\n const {${deconstructContent.slice(
-                        0,
-                        deconstructContent.length - 1
-                      )}} = ${afterImportName}; \n`
-                    )
-                    magicString.append(
-                      `\n export {${exportContent.slice(
-                        0,
-                        exportContent.length - 1
-                      )}}; `
-                    )
-                  }
-                  break
-                }
-              }
-            }
+            requiresRuntime = true
           }
         }
       })
-
-      if (requiresRuntime) {
-        let requiresCode = `import {__federation_method_ensure, __federation_method_getRemote , __federation_method_wrapDefault , __federation_method_unwrapDefault} from '__federation__';\n\n`
-        // clear static required
-        if (manualRequired) {
-          requiresCode = `import {__federation_method_setRemote, __federation_method_ensure, __federation_method_getRemote , __federation_method_wrapDefault , __federation_method_unwrapDefault} from '__federation__';\n\n`
-          magicString.overwrite(manualRequired.start, manualRequired.end, ``)
-        }
-        magicString.prepend(requiresCode)
+      if (!requiresRuntime) return
+      magicString.prepend(RUNTIME_IMPORT)
+      return {
+        code: magicString.toString(),
+        map: magicString.generateMap({ hires: true })
       }
-      return magicString.toString()
+    }
+  }
+
+  async function resolveSharedVersions(
+    this: PluginContext,
+    shared: (string | ConfigTypeSet)[]
+  ) {
+    for (const arr of shared as any[]) {
+      if (!arr[1].version && !arr[1].manuallyPackagePathSetting) {
+        const packageJsonPath = (await this.resolve(`${arr[0]}/package.json`))
+          ?.id
+        if (!packageJsonPath) {
+          this.error(
+            `No description file or no version in description file (usually package.json) of ${arr[0]}(${packageJsonPath}). Add version to description file, or manually specify version in shared config.`
+          )
+        } else {
+          const json = JSON.parse(
+            readFileSync(packageJsonPath, { encoding: 'utf-8' })
+          )
+          arr[1].version = json.version
+        }
+      }
     }
   }
 
   async function devSharedScopeCode(
-    this: TransformPluginContext,
+    this: PluginContext,
     shared: (string | ConfigTypeSet)[]
   ): Promise<string[]> {
     const res: string[] = []
     if (shared.length) {
-      const serverConfiguration = viteDevServer.config.server
-      const base = viteDevServer.config.base
+      const serverConfiguration = ctx.config!.server
+      const base = ctx.config!.base
       const cwdPath = normalizePath(process.cwd())
 
-      for (const item of shared) {
+      for (const item of shared as any[]) {
         const moduleInfo = await this.resolve(item[1].packagePath, undefined, {
           skipSelf: true
         })
@@ -395,19 +154,21 @@ export {__federation_method_ensure, __federation_method_getRemote , __federation
         const idx = moduleFilePath.indexOf(cwdPath)
 
         const relativePath =
-          idx === 0 ? posix.join(base, moduleFilePath.slice(cwdPath.length)) : null
+          idx === 0
+            ? posix.join(base, moduleFilePath.slice(cwdPath.length))
+            : null
 
         const sharedName = item[0]
         const obj = item[1]
-        let str = ''
         if (typeof obj === 'object') {
           const origin = serverConfiguration.origin
           const pathname = relativePath ?? `/@fs/${moduleInfo.id}`
           const url = origin
             ? `'${origin}${pathname}'`
             : `window.location.origin+'${pathname}'`
-          str += `get:()=> get(${url}, ${REMOTE_FROM_PARAMETER})`
-          res.push(`'${sharedName}':{'${obj.version}':{${str}}}`)
+          res.push(
+            `'${sharedName}':{'${obj.version}':{get:()=> get(${url}, ${REMOTE_FROM_PARAMETER})}}`
+          )
         }
       }
     }
