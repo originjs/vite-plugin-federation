@@ -57,7 +57,7 @@ export default function federation(
         devExposePlugin(options),
         devRemotePlugin(options)
       ]
-    }  else {
+    } else {
       pluginList = []
     }
     builderInfo.isHost = !!(
@@ -132,36 +132,52 @@ export default function federation(
       }
     },
 
-    async resolveId(...args) {
-      const v = virtualMod.resolveId.call(this, ...args)
-      if (v) {
-        return v
-      }
-      if (args[0] === '\0virtual:__federation_fn_import') {
-        return {
-          id: '\0virtual:__federation_fn_import',
-          moduleSideEffects: true
+    // 'pre' so shared names are claimed before vite:resolve maps them to node_modules
+    resolveId: {
+      order: 'pre',
+      async handler(...args) {
+        const v = virtualMod.resolveId.call(this, ...args)
+        if (v) {
+          return v
         }
-      }
-      if (args[0] === '__federation_fn_satisfy') {
-        const federationId = (
-          await this.resolve('@originjs/vite-plugin-federation')
-        )?.id
-        return await this.resolve(`${dirname(federationId!)}/satisfy.mjs`)
-      }
-      if (args[0] === 'virtual:__federation__') {
-        return {
-          id: '\0virtual:__federation__',
-          moduleSideEffects: true
+        for (const pluginHook of pluginList) {
+          const result = (pluginHook.resolveId as any)?.call(this, ...args)
+          if (result) {
+            return result
+          }
         }
+        if (args[0] === '\0virtual:__federation_fn_import') {
+          return {
+            id: '\0virtual:__federation_fn_import',
+            moduleSideEffects: true
+          }
+        }
+        if (args[0] === '__federation_fn_satisfy') {
+          const federationId = (
+            await this.resolve('@originjs/vite-plugin-federation')
+          )?.id
+          return await this.resolve(`${dirname(federationId!)}/satisfy.mjs`)
+        }
+        if (args[0] === 'virtual:__federation__') {
+          return {
+            id: '\0virtual:__federation__',
+            moduleSideEffects: true
+          }
+        }
+        return null
       }
-      return null
     },
 
     load(...args) {
       const v = virtualMod.load.call(this, ...args)
       if (v) {
         return v
+      }
+      for (const pluginHook of pluginList) {
+        const result = (pluginHook.load as any)?.call(this, ...args)
+        if (result) {
+          return result
+        }
       }
       return null
     },

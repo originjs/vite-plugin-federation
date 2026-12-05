@@ -29,8 +29,12 @@ async function getSharedFromRuntime(name, shareScope) {
         const versionValue = versionObj[versionKey]
         module = await (await versionValue.get())()
       } else {
-        console.log(
-          `provider support ${name}(${versionKey}) is not satisfied requiredVersion(\${moduleMap[name].requiredVersion})`
+        console.warn(
+          `[federation] shared "${name}": provided version(s) ${Object.keys(
+            versionObj
+          ).join(
+            ', '
+          )} do not satisfy requiredVersion "${requiredVersion}", using local copy`
         )
       }
     } else {
