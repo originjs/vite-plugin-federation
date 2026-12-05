@@ -5,8 +5,8 @@
     "packages/**"
   ],
   "engines": {
-    "node": "^14.18.0 || >=16.0.0",
-    "pnpm": ">=8.0.1"
+    "node": ">=22.0.0",
+    "pnpm": ">=12.0.0"
   },
   "author": "@originjs",
   "license": "MulanPSL-2.0",
@@ -52,5 +52,6 @@
       "eslint --cache --fix",
       "eslint"
     ]
-  }
+  },
+  "packageManager": "pnpm@12.26.0"
 }

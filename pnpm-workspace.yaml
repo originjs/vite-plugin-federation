@@ -2,3 +2,9 @@ packages:
   - 'packages/*'
   - 'packages/examples/**'
   - 'packages/temp/**'
+# Dependencies allowed to run install scripts (pnpm >= 11 blocks unlisted ones).
+allowBuilds:
+  '@swc/core': true
+  esbuild: true
+  playwright-chromium: true
+  vue-demi: true
