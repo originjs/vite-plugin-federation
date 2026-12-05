@@ -13,7 +13,7 @@
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "prepare": "husky install",
-    "postinstall": "npx playwright install",
+    "postinstall": "playwright install",
     "lint-staged": "lint-staged",
     "format": "prettier -w packages/lib/**/*.ts",
     "lint": "eslint packages/*/{src,types}/**",
