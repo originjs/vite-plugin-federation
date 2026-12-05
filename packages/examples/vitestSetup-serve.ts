@@ -41,7 +41,7 @@ const waitForServer = async (url: string, timeout = 30000) => {
 let err: Error
 let skipError: boolean
 
-beforeAll(async (s) => {
+beforeAll(async ({}, s) => {
   process.env.NODE_ENV = 'production'
   const suite = s as File
   // skip browser setup for non-examples tests
@@ -84,11 +84,11 @@ beforeAll(async (s) => {
     // start a vite server in that directory.
     if (testName) {
       testDir = resolve(workspaceRoot, 'temp', testName)
-      if (testName === 'vue2-demo') {
-        await execa('pnpm', ['install'], {
-          cwd: testDir,
-          stdio: 'inherit'
-        })
+      // Vite 7 preview exits if dist is missing; servers start before the build, so create it empty
+      for (const dir of fs.readdirSync(testDir)) {
+        if (fs.existsSync(join(testDir, dir, 'package.json'))) {
+          fs.mkdirSync(join(testDir, dir, 'dist'), { recursive: true })
+        }
       }
       execa('pnpm', ['run', 'serve'], { cwd: testDir, stdio: 'inherit' })
       await execa('pnpm', ['run', 'build'], { cwd: testDir, stdio: 'inherit' })

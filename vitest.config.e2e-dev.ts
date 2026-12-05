@@ -10,7 +10,7 @@ export default defineConfig({
     }
   },
   test: {
-    threads: false,
+    fileParallelism: false,
     include: ['./packages/examples/**/*.*dev*.spec.[tj]s'],
     setupFiles: ['./packages/examples/vitestSetup-dev.ts'],
     globalSetup: ['./packages/examples/vitestGlobalSetup.ts'],

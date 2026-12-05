@@ -10,13 +10,13 @@
     "serve": "vite preview --port 5011 --strictPort"
   },
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.17",
     "@types/react-dom": "^18.0.6",
-    "@vitejs/plugin-react": "^3.0.0",
-    "vite": "^4.0.5"
+    "@vitejs/plugin-react": "^5.2.0",
+    "vite": "^7.3.8"
   }
 }
