@@ -82,3 +82,14 @@ jobs:
         run: pnpm run build
       - name: Lint
         run: pnpm run lint
+
+      # e2e tests are collected by file name (vitest.config.e2e-*.ts); a misnamed one silently never runs
+      - name: Every example e2e test is collected
+        run: |
+          unmatched=$(find packages/examples -path '*/node_modules' -prune -o -path '*/__tests__/*' -type f -print \
+            | grep -vE '\.[^/]*(dev|serve)[^/]*\.spec\.[tj]s$' || true)
+          if [ -n "$unmatched" ]; then
+            echo "::error::Not collected by test:e2e-dev / test:e2e-serve (name them *.dev.spec.ts, *.serve.spec.ts or *.dev&serve.spec.ts):"
+            echo "$unmatched"
+            exit 1
+          fi
