@@ -48,7 +48,7 @@ ${JSON.stringify(key)}:()=>{
     // language=JS
     return `
       const currentImports = {}
-      const exportSet = new Set(['Module', '__esModule', 'default', '_export_sfc']);
+      const exportSet = new Set(['Module', '__esModule', 'default', '_export_sfc', '__tla']);
       let moduleMap = {${moduleMap}}
       const seen = {}
       export const dynamicLoadingCss = (cssFilePaths, dontAppendStylesToHead, exposeItemName) => {
@@ -110,7 +110,8 @@ ${JSON.stringify(key)}:()=>{
         });
       };
       async function __federation_import(name) {
-        currentImports[name] ??= import(name)
+        // vite-plugin-top-level-await: exports are only set once module.__tla settles
+        currentImports[name] ??= import(name).then(async m => (await m.__tla, m))
         return currentImports[name]
       };
       export const get =(module) => {

@@ -43,7 +43,8 @@ const loadJS = async (url, fn) => {
 }
 
 async function __federation_import(name) {
-  currentImports[name] ??= import(/* @vite-ignore */ name)
+  // vite-plugin-top-level-await: exports are only set once module.__tla settles
+  currentImports[name] ??= import(/* @vite-ignore */ name).then(async m => (await m.__tla, m))
   return currentImports[name]
 }
 
