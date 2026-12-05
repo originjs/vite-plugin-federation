@@ -1,3 +1,24 @@
+# [1.5.0](https://github.com/originjs/vite-plugin-federation/compare/v1.4.1...v1.5.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* add null check during share-scope merge ([#722](https://github.com/originjs/vite-plugin-federation/issues/722)) ([1a2f900](https://github.com/originjs/vite-plugin-federation/commit/1a2f900e27956f9ef5732029310069f2bc3826e0))
+* share packages required from CommonJS through importShared ([#756](https://github.com/originjs/vite-plugin-federation/issues/756)) ([26b6ca5](https://github.com/originjs/vite-plugin-federation/commit/26b6ca5d788c624a3956f87646e164a577232684))
+* **types:** keep the public types importing from rollup ([9a5c07a](https://github.com/originjs/vite-plugin-federation/commit/9a5c07acbb723f3e862c502014981f1f4d036644))
+* a host that also exposes modules now provides its shared packages under their real versions, so remotes with `requiredVersion` no longer load a second copy ([1e4984a](https://github.com/originjs/vite-plugin-federation/commit/1e4984abd61523d0886a8230e324c34bf88b026f))
+* remote imports: duplicate static imports of one remote module, `import * as`, double `init()`, side-effect imports, empty `remotes` with `virtual:__federation__`, literal remote names ([#758](https://github.com/originjs/vite-plugin-federation/issues/758)) ([f22c7df](https://github.com/originjs/vite-plugin-federation/commit/f22c7df79ebeffd40b795b1a44aba5e329f0b222))
+* wait for `__tla` of remotes built with vite-plugin-top-level-await ([#758](https://github.com/originjs/vite-plugin-federation/issues/758)) ([f22c7df](https://github.com/originjs/vite-plugin-federation/commit/f22c7df79ebeffd40b795b1a44aba5e329f0b222))
+* circular css walk, monorepo shared dirs, and mutation of the user's `shared` config ([#758](https://github.com/originjs/vite-plugin-federation/issues/758)) ([f22c7df](https://github.com/originjs/vite-plugin-federation/commit/f22c7df79ebeffd40b795b1a44aba5e329f0b222))
+
+
+### Refactor
+
+* the runtimes ship as source files (`src/runtime/*.js`) instead of template strings; per-instance plugin state; `@rollup/plugin-virtual` dependency removed ([#758](https://github.com/originjs/vite-plugin-federation/issues/758), [1e4984a](https://github.com/originjs/vite-plugin-federation/commit/1e4984abd61523d0886a8230e324c34bf88b026f))
+* examples and e2e tests run on Vite 7 ([#755](https://github.com/originjs/vite-plugin-federation/issues/755))
+
+
+
 ## [1.4.1](https://github.com/originjs/vite-plugin-federation/compare/v1.4.0...v1.4.1) (2025-04-12)
 
 ### Bug Fixes
