@@ -16,22 +16,16 @@
 import { walk } from 'estree-walker'
 import MagicString from 'magic-string'
 import path from 'node:path'
-import type {
-  AcornNode,
-  TransformPluginContext,
-  OutputAsset,
-  OutputChunk
-} from 'rollup'
 import type { VitePluginFederationOptions } from 'types'
 import type { PluginHooks } from '../../types/pluginHooks'
 import type { FederationContext } from '../public'
-import { REMOTE_FROM_PARAMETER, injectToHead, toPreloadTag } from '../utils'
+import { injectToHead, toPreloadTag } from '../utils'
 import {
-  remoteRuntimeCode,
+  remoteRuntimeModules,
   rewriteRemoteImport,
   RUNTIME_IMPORT
 } from '../remote'
-import type { ResolvedConfig } from 'vite'
+import type { ResolvedConfig, Rollup } from 'vite'
 
 function joinUrlSegments(a: string, b: string): string {
   if (!a || !b) {
@@ -96,25 +90,23 @@ export function prodRemotePlugin(
 
   return {
     name: 'originjs:remote-production',
-    virtualFiles: {
-      __federation__: () =>
-        remoteRuntimeCode(
-          ctx.remotes,
-          ctx.shared
-            .map(
-              ([name, obj]: any) =>
-                `'${name}':{'${obj.version}':{get:()=>get(import.meta.ROLLUP_FILE_URL_${obj.emitFile}, ${REMOTE_FROM_PARAMETER}), loaded:1}}`
-            )
-            .join(','),
-          shareScope
-        )
-    },
+    virtualFiles: remoteRuntimeModules(
+      ctx.remotes,
+      () =>
+        ctx.shared.map(([name, obj]) => ({
+          name,
+          version: obj.version,
+          url: `import.meta.ROLLUP_FILE_URL_${obj.emitFile}`,
+          loaded: true
+        })),
+      shareScope
+    ),
 
-    transform(this: TransformPluginContext, code: string) {
+    transform(this: Rollup.TransformPluginContext, code: string) {
       if (!(ctx.isHost || ctx.isShared)) return
       if (!names.some((name) => code.includes(name))) return
 
-      let ast: AcornNode | null = null
+      let ast: Rollup.ProgramNode | null = null
       try {
         ast = this.parse(code)
       } catch (err) {
@@ -202,18 +194,18 @@ export function prodRemotePlugin(
     generateBundle(options, bundle) {
       // shared chunks that ask for <link rel="modulepreload"> in the host html
       const sharedFiles = ctx.shared
-        .filter((s: any) => s[1].modulePreload && s[1].emitFile)
-        .map((s: any) => this.getFileName(s[1].emitFile))
+        .filter(([, s]) => s.modulePreload && s.emitFile)
+        .map(([, s]) => this.getFileName(s.emitFile!))
         .filter((fileName) => bundle[fileName])
       if (!sharedFiles.length) return
 
       const resolvedConfig = ctx.config!
       const getImportedChunks = (
-        chunk: OutputChunk,
-        satisfy: (chunk: OutputChunk) => boolean,
+        chunk: Rollup.OutputChunk,
+        satisfy: (chunk: Rollup.OutputChunk) => boolean,
         seen: Set<string> = new Set()
-      ): OutputChunk[] => {
-        const chunks: OutputChunk[] = []
+      ): Rollup.OutputChunk[] => {
+        const chunks: Rollup.OutputChunk[] = []
         chunk.imports.forEach((file) => {
           const importee = bundle[file]
           if (importee) {
@@ -232,7 +224,7 @@ export function prodRemotePlugin(
       for (const fileName in bundle) {
         const file = bundle[fileName]
         if (file.type !== 'asset' || !fileName.endsWith('.html')) continue
-        const htmlAsset = file as OutputAsset
+        const htmlAsset = file as Rollup.OutputAsset
         let html = htmlAsset.source as string
         const htmlPath = htmlAsset.fileName
         const basePath =
@@ -257,7 +249,7 @@ export function prodRemotePlugin(
           .filter((item) => !html.includes(toOutputFilePath(item)))
           .flatMap((item) => {
             const importFiles = getImportedChunks(
-              bundle[item] as OutputChunk,
+              bundle[item] as Rollup.OutputChunk,
               (chunk) => !html.includes(toOutputFilePath(chunk.fileName))
             ).map((item) => item.fileName)
             return [item, ...importFiles].map((item) => toOutputFilePath(item))

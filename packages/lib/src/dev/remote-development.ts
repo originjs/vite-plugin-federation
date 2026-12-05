@@ -14,17 +14,18 @@
 // *****************************************************************************
 
 import type { UserConfig } from 'vite'
-import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
+import type { VitePluginFederationOptions } from 'types'
 import { walk } from 'estree-walker'
 import MagicString from 'magic-string'
 import { readFileSync } from 'fs'
 import { posix } from 'path'
-import type { AcornNode, PluginContext, TransformPluginContext } from 'rollup'
-import { getFileExtname, normalizePath, REMOTE_FROM_PARAMETER } from '../utils'
+import type { Rollup } from 'vite'
+import { getFileExtname, normalizePath, Parsed, ParsedShared } from '../utils'
 import type { FederationContext } from '../public'
 import type { PluginHooks } from '../../types/pluginHooks'
 import {
-  remoteRuntimeCode,
+  ProvidedShared,
+  remoteRuntimeModules,
   rewriteRemoteImport,
   RUNTIME_IMPORT
 } from '../remote'
@@ -52,19 +53,16 @@ export function devRemotePlugin(
 
   return {
     name: 'originjs:remote-development',
-    virtualFiles: {
-      async __federation__(this: PluginContext) {
-        if (ctx.isHost && !ctx.isRemote) {
+    virtualFiles: remoteRuntimeModules(
+      ctx.remotes,
+      async function (this: Rollup.PluginContext) {
+        if (ctx.isHost) {
           await resolveSharedVersions.call(this, ctx.shared)
         }
-        const scopeCode = await devSharedScopeCode.call(this, ctx.shared)
-        return remoteRuntimeCode(
-          ctx.remotes,
-          scopeCode.join(','),
-          options.shareScope || 'default'
-        )
-      }
-    },
+        return devProvidedShared.call(this, ctx.shared)
+      },
+      options.shareScope || 'default'
+    ),
     config(config: UserConfig) {
       // need to include remotes in the optimizeDeps.exclude
       if (remoteIds.length) {
@@ -74,14 +72,14 @@ export function devRemotePlugin(
         ).concat(remoteIds)
       }
     },
-    transform(this: TransformPluginContext, code: string, id: string) {
+    transform(this: Rollup.TransformPluginContext, code: string, id: string) {
       // ignore some not need to handle file types
       const fileExtname = getFileExtname(id)
       if (!transformFileTypeSet.has((fileExtname ?? '').toLowerCase())) {
         return
       }
       if (!remoteIds.some((name) => code.includes(name))) return
-      let ast: AcornNode | null = null
+      let ast: Rollup.ProgramNode | null = null
       try {
         ast = this.parse(code)
       } catch (err) {
@@ -112,14 +110,16 @@ export function devRemotePlugin(
   }
 
   async function resolveSharedVersions(
-    this: PluginContext,
-    shared: (string | ConfigTypeSet)[]
+    this: Rollup.PluginContext,
+    shared: Parsed<ParsedShared>[]
   ) {
-    for (const arr of shared as any[]) {
+    for (const arr of shared) {
       if (!arr[1].version && !arr[1].manuallyPackagePathSetting) {
         const packageJsonPath = (await this.resolve(`${arr[0]}/package.json`))
           ?.id
         if (!packageJsonPath) {
+          // a host that is a remote too keeps going without a version, as before
+          if (ctx.isRemote) continue
           this.error(
             `No description file or no version in description file (usually package.json) of ${arr[0]}(${packageJsonPath}). Add version to description file, or manually specify version in shared config.`
           )
@@ -133,44 +133,34 @@ export function devRemotePlugin(
     }
   }
 
-  async function devSharedScopeCode(
-    this: PluginContext,
-    shared: (string | ConfigTypeSet)[]
-  ): Promise<string[]> {
-    const res: string[] = []
-    if (shared.length) {
-      const serverConfiguration = ctx.config!.server
-      const base = ctx.config!.base
-      const cwdPath = normalizePath(process.cwd())
+  // shared packages are served by the dev server itself
+  async function devProvidedShared(
+    this: Rollup.PluginContext,
+    shared: Parsed<ParsedShared>[]
+  ): Promise<ProvidedShared[]> {
+    const res: ProvidedShared[] = []
+    if (!shared.length) return res
+    const origin = ctx.config!.server.origin
+    const base = ctx.config!.base
+    const cwdPath = normalizePath(process.cwd())
 
-      for (const item of shared as any[]) {
-        const moduleInfo = await this.resolve(item[1].packagePath, undefined, {
-          skipSelf: true
-        })
+    for (const [name, obj] of shared) {
+      const moduleInfo = await this.resolve(obj.packagePath, undefined, {
+        skipSelf: true
+      })
+      if (!moduleInfo) continue
 
-        if (!moduleInfo) continue
-
-        const moduleFilePath = normalizePath(moduleInfo.id)
-        const idx = moduleFilePath.indexOf(cwdPath)
-
-        const relativePath =
-          idx === 0
-            ? posix.join(base, moduleFilePath.slice(cwdPath.length))
-            : null
-
-        const sharedName = item[0]
-        const obj = item[1]
-        if (typeof obj === 'object') {
-          const origin = serverConfiguration.origin
-          const pathname = relativePath ?? `/@fs/${moduleInfo.id}`
-          const url = origin
-            ? `'${origin}${pathname}'`
-            : `window.location.origin+'${pathname}'`
-          res.push(
-            `'${sharedName}':{'${obj.version}':{get:()=> get(${url}, ${REMOTE_FROM_PARAMETER})}}`
-          )
-        }
-      }
+      const moduleFilePath = normalizePath(moduleInfo.id)
+      const pathname = moduleFilePath.startsWith(cwdPath)
+        ? posix.join(base, moduleFilePath.slice(cwdPath.length))
+        : `/@fs/${moduleInfo.id}`
+      res.push({
+        name,
+        version: obj.version,
+        url: origin
+          ? JSON.stringify(origin + pathname)
+          : `window.location.origin+${JSON.stringify(pathname)}`
+      })
     }
     return res
   }

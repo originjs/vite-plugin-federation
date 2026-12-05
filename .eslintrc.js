@@ -25,5 +25,12 @@ module.exports = {
       // catches unused variables but not args.
       { varsIgnorePattern: '.*', args: 'none' }
     ]
-  }
+  },
+  overrides: [
+    {
+      // shipped as source and run in the browser of the host / remote app
+      files: ['packages/lib/src/runtime/**'],
+      env: { browser: true }
+    }
+  ]
 }

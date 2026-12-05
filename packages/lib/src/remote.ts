@@ -17,126 +17,73 @@
 // module and the rewrite of `import ... from 'remote/x'` into calls to it.
 
 import type MagicString from 'magic-string'
-import { createRemotesMap, Remote, REMOTE_FROM_PARAMETER } from './utils'
+import type { Rollup } from 'vite'
+import type { Remote } from './utils'
+import remoteRuntime from './runtime/remote.js?raw'
 
 // local name the rewritten code imports the runtime under; a namespace import
 // never clashes with a user's own `import {...} from 'virtual:__federation__'`
 export const RUNTIME = '__federation_runtime'
 export const RUNTIME_IMPORT = `import * as ${RUNTIME} from '__federation__';\n`
 
-export function remoteRuntimeCode(
+/** A package the host provides to its remotes; `url` is JS code evaluating to the URL. */
+export interface ProvidedShared {
+  name: string
+  // undefined renders as the key 'undefined', as it always has
+  version?: string | false
+  url: string
+  loaded?: boolean
+}
+
+const remotesMapCode = (remotes: Remote[]) =>
+  `{${remotes
+    .map(({ id, config }) => {
+      const external = config.external[0]
+      // externalType 'promise': `external` is JS code returning the URL
+      const url =
+        config.externalType === 'promise'
+          ? `()=>${external}`
+          : JSON.stringify(external)
+      return `${JSON.stringify(id)}:{url:${url},format:${JSON.stringify(
+        config.format
+      )},from:${JSON.stringify(config.from)}}`
+    })
+    .join(',')}}`
+
+/** Virtual modules for `virtual:__federation__`: the runtime source and its config. */
+export function remoteRuntimeModules(
   remotes: Remote[],
-  shareScopeCode: string,
+  getShared: (
+    this: Rollup.PluginContext
+  ) => ProvidedShared[] | Promise<ProvidedShared[]>,
   shareScope: string
-): string {
-  // language=JS
-  return `
-${createRemotesMap(remotes)}
-const currentImports = {}
-const loadJS = async (url, fn) => {
-  const resolvedUrl = typeof url === 'function' ? await url() : url;
-  const script = document.createElement('script')
-  script.type = 'text/javascript';
-  script.onload = fn;
-  script.src = resolvedUrl;
-  document.getElementsByTagName('head')[0].appendChild(script);
-}
-
-async function __federation_import(name) {
-  // vite-plugin-top-level-await: exports are only set once module.__tla settles
-  currentImports[name] ??= import(/* @vite-ignore */ name).then(async m => (await m.__tla, m))
-  return currentImports[name]
-}
-
-function get(name, ${REMOTE_FROM_PARAMETER}) {
-  return __federation_import(name).then(module => () => {
-    if (${REMOTE_FROM_PARAMETER} === 'webpack') {
-      return Object.prototype.toString.call(module).indexOf('Module') > -1 && module.default ? module.default : module
-    }
-    return module
-  })
-}
-
-function merge(obj1, obj2) {
-  const mergedObj = Object.assign(obj1, obj2);
-  for (const key of Object.keys(mergedObj)) {
-    if (mergedObj[key] !== null && typeof mergedObj[key] === 'object' && typeof obj2[key] === 'object') {
-      mergedObj[key] = merge(mergedObj[key], obj2[key]);
-    }
-  }
-  return mergedObj;
-}
-
-const wrapShareModule = ${REMOTE_FROM_PARAMETER} => {
-  return merge({
-    ${shareScopeCode}
-  }, (globalThis.__federation_shared__ || {})[${JSON.stringify(
-    shareScope
-  )}] || {});
-}
-
-async function __federation_method_ensure(remoteId) {
-  const remote = remotesMap[remoteId];
-  if (remote.inited) {
-    return remote.lib;
-  }
-  if ('var' === remote.format) {
-    // loading js with script tag
-    return new Promise(resolve => {
-      const callback = () => {
-        if (!remote.inited) {
-          remote.lib = window[remoteId];
-          remote.lib.init(wrapShareModule(remote.from));
-          remote.inited = true;
-        }
-        resolve(remote.lib);
-      }
-      return loadJS(remote.url, callback);
-    });
-  }
-  if (['esm', 'systemjs'].includes(remote.format)) {
-    // loading js with import(...)
-    const url = typeof remote.url === 'function' ? await remote.url() : remote.url;
-    const lib = await import(/* @vite-ignore */ url);
-    if (!remote.inited) {
-      remote.lib = lib;
-      remote.lib.init(wrapShareModule(remote.from));
-      remote.inited = true;
-    }
-    return remote.lib;
-  }
-}
-
-function __federation_method_unwrapDefault(module) {
-  return (module?.__esModule || module?.[Symbol.toStringTag] === 'Module') ? module.default : module
-}
-
-function __federation_method_wrapDefault(module, need) {
-  if (!module?.default && need) {
-    let obj = Object.create(null);
-    obj.default = module;
-    obj.__esModule = true;
-    return obj;
-  }
-  return module;
-}
-
-function __federation_method_getRemote(remoteName, componentName) {
-  return __federation_method_ensure(remoteName).then((remote) => remote.get(componentName).then(factory => factory()));
-}
-
-function __federation_method_setRemote(remoteName, remoteConfig) {
-  remotesMap[remoteName] = remoteConfig;
-}
-
-export {
+) {
+  return {
+    __federation_runtime_remote: () => remoteRuntime,
+    async __federation__(this: Rollup.PluginContext) {
+      const shared = (await getShared.call(this))
+        .map(
+          ({ name, version, url, loaded }) =>
+            `${JSON.stringify(name)}:{version:${JSON.stringify(
+              String(version)
+            )},url:${url}${loaded ? ',loaded:1' : ''}}`
+        )
+        .join(',')
+      return `import { createRemoteRuntime } from 'virtual:__federation_runtime_remote'
+export const {
   __federation_method_ensure,
   __federation_method_getRemote,
   __federation_method_setRemote,
   __federation_method_unwrapDefault,
   __federation_method_wrapDefault
-}
+} = createRemoteRuntime({
+  remotesMap: ${remotesMapCode(remotes)},
+  shareScope: ${JSON.stringify(shareScope)},
+  shared: {${shared}}
+})
 `
+    }
+  }
 }
 
 /**

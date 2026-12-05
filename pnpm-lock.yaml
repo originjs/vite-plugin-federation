@@ -1349,8 +1349,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
       typescript:
-        specifier: ^4.9.4
-        version: 4.9.4
+        specifier: ~6.0.3
+        version: 6.0.3
       vite:
         specifier: ^7.3.8
         version: 7.3.8(@types/node@22.20.7)(terser@5.51.4)
