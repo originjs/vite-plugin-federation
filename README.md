@@ -646,8 +646,8 @@ This also means that there are at least three instructions in the `package.json`
 
 ``` json
   "scripts": {
-    "build": "pnpm --parallel --filter \"./**\" build",
-    "serve": "pnpm --parallel --filter \"./**\" serve ",
+    "build": "pnpm --parallel --filter \"./*\" build",
+    "serve": "pnpm --parallel --filter \"./*\" serve ",
     "stop": "kill-port --silent 5000 5001"
   },
   "workspaces": [
