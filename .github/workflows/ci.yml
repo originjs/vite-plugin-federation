@@ -82,6 +82,8 @@ jobs:
         run: pnpm run build
       - name: Lint
         run: pnpm run lint
+      - name: Type check
+        run: pnpm --filter @originjs/vite-plugin-federation typecheck
 
       # e2e tests are collected by file name (vitest.config.e2e-*.ts); a misnamed one silently never runs
       - name: Every example e2e test is collected

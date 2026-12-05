@@ -1,17 +1,20 @@
 {
-  "include": ["src"],
+  "include": ["src", "types"],
   "exclude": ["dist", "node_modules", "test"],
   "compilerOptions": {
-    "outDir": "dist",
-    "target": "es2019",
-    "module": "commonjs",
-    "moduleResolution": "node",
+    "noEmit": true,
+    "target": "es2020",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node", "vite/client"],
     "strict": true,
-    "sourceMap": false,
     "noImplicitOverride": true,
     "noUnusedLocals": true,
     "esModuleInterop": true,
-    "baseUrl": ".",
-    "noImplicitAny": false
+    "skipLibCheck": false,
+    "noImplicitAny": false,
+    "paths": {
+      "types": ["./types"]
+    }
   }
 }

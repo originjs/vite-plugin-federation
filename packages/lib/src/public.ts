@@ -13,9 +13,13 @@
 // SPDX-License-Identifier: MulanPSL-2.0
 // *****************************************************************************
 
-import type { ConfigTypeSet, VitePluginFederationOptions } from 'types'
+import type { VitePluginFederationOptions } from 'types'
 import type { ResolvedConfig } from 'vite'
 import {
+  Parsed,
+  ParsedExpose,
+  ParsedRemote,
+  ParsedShared,
   parseExposeOptions,
   parseRemoteOptions,
   parseSharedOptions,
@@ -27,9 +31,9 @@ export const DEFAULT_ENTRY_FILENAME = 'remoteEntry.js'
 // State of one federation() instance for one build. Created per build so that
 // several builds (or several plugin instances) in one process never share it.
 export interface FederationContext {
-  expose: (string | ConfigTypeSet)[]
-  remote: (string | ConfigTypeSet)[]
-  shared: (string | ConfigTypeSet)[]
+  expose: Parsed<ParsedExpose>[]
+  remote: Parsed<ParsedRemote>[]
+  shared: Parsed<ParsedShared>[]
   remotes: Remote[]
   isHost: boolean
   isRemote: boolean

@@ -14,21 +14,56 @@
 // *****************************************************************************
 
 import type {
-  ConfigTypeSet,
   Exposes,
   Remotes,
   RemotesConfig,
   Shared,
+  SharedConfig,
   VitePluginFederationOptions
 } from '../../types'
 import path, { posix } from 'path'
 
 export * from './html'
 
+/** An `exposes` / `remotes` / `shared` entry after parsing: [key, normalized config]. */
+export type Parsed<T> = [name: string, config: T]
+
+export interface ParsedShared extends SharedConfig {
+  import: boolean
+  shareScope: string
+  packagePath: string
+  // whether packagePath was set by the user
+  manuallyPackagePathSetting: boolean
+  generate: boolean
+  modulePreload: boolean
+  // set during the build
+  emitFile?: string
+  removed?: boolean
+  // sub-package of a monorepo package that has no package.json of its own
+  id?: string
+  root?: Parsed<ParsedShared>
+}
+
+export interface ParsedExpose {
+  import: string
+  name?: string
+  dontAppendStylesToHead: boolean
+  // set during the build
+  emitFile?: string
+}
+
+export interface ParsedRemote {
+  external: string[]
+  externalType: NonNullable<RemotesConfig['externalType']>
+  shareScope: string
+  format: NonNullable<RemotesConfig['format']>
+  from: NonNullable<RemotesConfig['from']>
+}
+
 export function parseSharedOptions(
   options: VitePluginFederationOptions
-): (string | ConfigTypeSet)[] {
-  return parseOptions(
+): Parsed<ParsedShared>[] {
+  return parseOptions<ParsedShared>(
     options.shared || {},
     (value, key) => ({
       import: true,
@@ -55,8 +90,8 @@ export function parseSharedOptions(
 
 export function parseExposeOptions(
   options: VitePluginFederationOptions
-): (string | ConfigTypeSet)[] {
-  return parseOptions(
+): Parsed<ParsedExpose>[] {
+  return parseOptions<ParsedExpose>(
     options.exposes,
     (item) => {
       return {
@@ -75,8 +110,8 @@ export function parseExposeOptions(
 
 export function parseRemoteOptions(
   options: VitePluginFederationOptions
-): (string | ConfigTypeSet)[] {
-  return parseOptions(
+): Parsed<ParsedRemote>[] {
+  return parseOptions<ParsedRemote>(
     options.remotes ? options.remotes : {},
     (item) => ({
       external: Array.isArray(item) ? item : [item],
@@ -95,18 +130,16 @@ export function parseRemoteOptions(
   )
 }
 
-export function parseOptions(
+export function parseOptions<T>(
   options: Exposes | Remotes | Shared | undefined,
-  normalizeSimple: (value: any, key: any) => ConfigTypeSet,
-  normalizeOptions: (value: any, key: any) => ConfigTypeSet
-): (string | ConfigTypeSet)[] {
+  normalizeSimple: (value: any, key: string) => T,
+  normalizeOptions: (value: any, key: string) => T
+): Parsed<T>[] {
   if (!options) {
     return []
   }
-  const list: {
-    [index: number]: string | ConfigTypeSet
-  }[] = []
-  const array = (items: (string | ConfigTypeSet)[]) => {
+  const list: Parsed<T>[] = []
+  const array = (items: unknown[]) => {
     for (const item of items) {
       if (typeof item === 'string') {
         list.push([item, normalizeSimple(item, item)])
@@ -117,7 +150,7 @@ export function parseOptions(
       }
     }
   }
-  const object = (obj) => {
+  const object = (obj: object) => {
     for (const [key, value] of Object.entries(obj)) {
       if (typeof value === 'string' || Array.isArray(value)) {
         list.push([key, normalizeSimple(value, key)])
@@ -156,29 +189,7 @@ export function normalizePath(id: string): string {
   return posix.normalize(id.replace(/\\/g, '/'))
 }
 
-export type Remote = { id: string; regexp: RegExp; config: RemotesConfig }
-
-export function createRemotesMap(remotes: Remote[]): string {
-  const createUrl = (remote: Remote) => {
-    const external = remote.config.external[0]
-    const externalType = remote.config.externalType
-    if (externalType === 'promise') {
-      return `()=>${external}`
-    } else {
-      return `'${external}'`
-    }
-  }
-  return `const remotesMap = {
-${remotes
-  .map(
-    (remote) =>
-      `'${remote.id}':{url:${createUrl(remote)},format:'${
-        remote.config.format
-      }',from:'${remote.config.from}'}`
-  )
-  .join(',\n  ')}
-};`
-}
+export type Remote = { id: string; regexp: RegExp; config: ParsedRemote }
 
 /**
  * get file extname from url
@@ -191,5 +202,4 @@ export function getFileExtname(url: string): string {
   return path.extname(fileName)
 }
 
-export const REMOTE_FROM_PARAMETER = 'remoteFrom'
 export const NAME_CHAR_REG = new RegExp('[0-9a-zA-Z@_-]+')

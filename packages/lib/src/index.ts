@@ -49,17 +49,33 @@ export default function federation(
     return ctx
   }
 
+  // a sub-plugin hook may be a function or a { handler } object
+  const hookFn = (plugin: PluginHooks, hook: keyof PluginHooks) => {
+    const h = plugin[hook] as any
+    return (typeof h === 'object' ? h?.handler : h) as
+      | ((...args: unknown[]) => any)
+      | undefined
+  }
+
   // call a hook on every sub-plugin in order, awaiting async ones
-  async function each(thisArg: unknown, hook: string, args: unknown[]) {
+  async function each(
+    thisArg: unknown,
+    hook: keyof PluginHooks,
+    args: unknown[]
+  ) {
     for (const plugin of pluginList) {
-      await (plugin[hook] as any)?.apply(thisArg, args)
+      await hookFn(plugin, hook)?.apply(thisArg, args)
     }
   }
 
   // first non-null result wins
-  async function first(thisArg: unknown, hook: string, args: unknown[]) {
+  async function first(
+    thisArg: unknown,
+    hook: keyof PluginHooks,
+    args: unknown[]
+  ) {
     for (const plugin of pluginList) {
-      const result = await (plugin[hook] as any)?.apply(thisArg, args)
+      const result = await hookFn(plugin, hook)?.apply(thisArg, args)
       if (result) return result
     }
     return null
@@ -83,7 +99,7 @@ export default function federation(
         _options.external = [_options.external as string]
       }
       for (const pluginHook of pluginList) {
-        pluginHook.options?.call(this, _options)
+        hookFn(pluginHook, 'options')?.call(this, _options)
       }
       return _options
     },
@@ -131,7 +147,7 @@ export default function federation(
 
     outputOptions(outputOptions) {
       for (const pluginHook of pluginList) {
-        pluginHook.outputOptions?.call(this, outputOptions)
+        hookFn(pluginHook, 'outputOptions')?.call(this, outputOptions)
       }
       return outputOptions
     },
