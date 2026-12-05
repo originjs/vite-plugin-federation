@@ -15,12 +15,12 @@
     "build:remotes": "pnpm --parallel --filter \"./team-blue\" --filter \"./team-green\"  build",
     "serve:remotes": "pnpm --parallel --filter \"./team-blue\" --filter \"./team-green\"  serve",
     "dev:hosts": "pnpm --filter \"./team-red\" dev",
-    "stop": "kill-port --port 5000,5001,5002",
+    "stop": "kill-port --silent 5000 5001 5002",
     "clean": "pnpm run clean"
   },
   "devDependencies": {
     "@originjs/vite-plugin-federation": "workspace:*",
-    "kill-port": "^2.0.1",
+    "kill-port-process": "5.0.0",
     "vite-plugin-css-injected-by-js": "^2.2.0"
   },
   "license": "MulanPSL2"

@@ -38,9 +38,9 @@ importers:
       husky:
         specifier: ^8.0.1
         version: 8.0.1
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
       lint-staged:
         specifier: ^13.0.3
         version: 13.0.3
@@ -79,9 +79,9 @@ importers:
       http-server:
         specifier: ^13.0.1
         version: 13.1.0
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/basic-host-remote/rollup-host:
     devDependencies:
@@ -100,9 +100,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/react-in-vue/home:
     dependencies:
@@ -144,9 +144,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: ^1.2.3
         version: 1.3.6
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/react-vite/host:
     dependencies:
@@ -200,9 +200,9 @@ importers:
       http-server:
         specifier: ^13.0.1
         version: 13.1.0
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/simple-react-esm/host-esm:
     dependencies:
@@ -286,9 +286,9 @@ importers:
       http-server:
         specifier: ^13.0.1
         version: 13.1.0
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/simple-react-systemjs/host-systemjs:
     dependencies:
@@ -372,9 +372,9 @@ importers:
       http-server:
         specifier: ^13.0.1
         version: 13.1.0
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/simple-react-webpack/host:
     dependencies:
@@ -455,9 +455,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue2-demo/host-simple:
     dependencies:
@@ -490,9 +490,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
       vite-plugin-css-injected-by-js:
         specifier: ^2.2.0
         version: 2.2.0(vite@4.3.2(@types/node@18.6.4)(terser@5.14.1))
@@ -586,18 +586,18 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-esm-expose-store:
     devDependencies:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-esm-expose-store/host:
     dependencies:
@@ -639,9 +639,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-esm-shared-store/host:
     dependencies:
@@ -794,9 +794,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-systemjs/common-lib:
     dependencies:
@@ -867,9 +867,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-webpack-esm-esm/home:
     dependencies:
@@ -935,9 +935,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-webpack-esm-var/home:
     dependencies:
@@ -1006,9 +1006,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/vue3-demo-webpack-systemjs/home:
     dependencies:
@@ -1077,9 +1077,9 @@ importers:
       '@originjs/vite-plugin-federation':
         specifier: workspace:*
         version: link:../../lib
-      kill-port:
-        specifier: ^2.0.1
-        version: 2.0.1
+      kill-port-process:
+        specifier: 5.0.0
+        version: 5.0.0
 
   packages/examples/webpack-host/host:
     dependencies:
@@ -3618,9 +3618,6 @@ packages:
     resolution: {integrity: sha512-2EmdH1YvIQiZpltCNgkuiUnyukzxM/R6NDJX31Ke3BG1Nq5b0S2PhX59UKi9vZpPDQVdqn+1IcaAwnzTT5vCjw==}
     engines: {node: '>= 0.4'}
 
-  get-them-args@1.3.2:
-    resolution: {integrity: sha512-LRn8Jlk+DwZE4GTlDbT3Hikd1wSHgLMme/+7ddlqKd7ldwR6LjJgTVWzBnR01wnYGe4KgrXjg287RaI22UHmAw==}
-
   git-raw-commits@4.0.0:
     resolution: {integrity: sha512-ICsMM1Wk8xSGMowkOmPrzo2Fgmfo4bMHLNX6ytHjajRJUqvHOw/TFapQ+QG75c3X/tTDDhOSRPGC52dDbNM8FQ==}
     engines: {node: '>=16'}
@@ -4055,8 +4052,9 @@ packages:
     resolution: {integrity: sha512-POQXvpdL69+CluYsillJ7SUhKvytYjW9vG/GKpnf+xP8UWgYEM/RaMzHHofbALDiKbbP1W8UEYmgGl39WkPZsg==}
     engines: {'0': node >= 0.2.0}
 
-  kill-port@2.0.1:
-    resolution: {integrity: sha512-e0SVOV5jFo0mx8r7bS29maVWp17qGqLBZ5ricNSajON6//kmb7qqqNnml4twNE8Dtj97UQD+gNFOaipS/q1zzQ==}
+  kill-port-process@5.0.0:
+    resolution: {integrity: sha512-LFHTJuAOhZ2ujcYmCVvNVzPzcJE4R4ryVOawgZddMGf/1ozOtZHhzQGPhIQ05+6+HDSARMMntws8J4rvTIubug==}
+    engines: {node: '>=22'}
     hasBin: true
 
   kind-of@6.0.3:
@@ -4953,9 +4951,6 @@ packages:
   shebang-regex@3.0.0:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
-
-  shell-exec@1.0.2:
-    resolution: {integrity: sha512-jyVd+kU2X+mWKMmGhx4fpWbPsjvD53k9ivqetutVW/BQ+WIZoDoP4d8vUMGezV6saZsiNoW2f9GIhg9Dondohg==}
 
   shell-quote@1.7.3:
     resolution: {integrity: sha512-Vpfqwm4EnqGdlsBFNmHhxhElJYrdfcxPThu+ryKS5J8L/fhAwLazFZtq+S+TWZ9ANj2piSQLGj6NQg+lKPmxrw==}
@@ -8401,8 +8396,6 @@ snapshots:
       call-bind: 1.0.2
       get-intrinsic: 1.1.2
 
-  get-them-args@1.3.2: {}
-
   git-raw-commits@4.0.0:
     dependencies:
       dargs: 8.1.0
@@ -8826,10 +8819,7 @@ snapshots:
 
   jsonparse@1.3.1: {}
 
-  kill-port@2.0.1:
-    dependencies:
-      get-them-args: 1.3.2
-      shell-exec: 1.0.2
+  kill-port-process@5.0.0: {}
 
   kind-of@6.0.3: {}
 
@@ -9752,8 +9742,6 @@ snapshots:
   shebang-regex@1.0.0: {}
 
   shebang-regex@3.0.0: {}
-
-  shell-exec@1.0.2: {}
 
   shell-quote@1.7.3: {}
 

@@ -14,11 +14,11 @@
     "build:remotes": "pnpm --parallel --filter \"./home\" --filter \"./css-modules\" --filter \"./common-lib\" --filter \"./dynamic-remote\"  build",
     "serve:remotes": "pnpm --parallel --filter \"./home\" --filter \"./css-modules\" --filter \"./common-lib\" --filter \"./dynamic-remote\"  serve",
     "dev:hosts": "pnpm --filter \"./layout\" dev",
-    "stop": "kill-port --port 5000,5001,5002,5003,5004"
+    "stop": "kill-port --silent 5000 5001 5002 5003 5004"
   },
   "devDependencies": {
     "@originjs/vite-plugin-federation": "workspace:*",
-    "kill-port": "^2.0.1"
+    "kill-port-process": "5.0.0"
   },
   "license": "MulanPSL-2.0"
 }
