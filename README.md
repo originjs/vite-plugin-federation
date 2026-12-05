@@ -19,10 +19,11 @@ Inspired by Webpack and compatible with [Webpack Module Federation](https://webp
 - [Install](#install)
 - [Usage](#usage)
 - [Example projects](#example-projects)
+- [Compatibility](#compatibility)
 - [Features](#features)
 - [Configuration](#configuration)
-- [Add other example projects?](#add-other-example-projects)
 - [Runtime add remotes with `virtual:__federation__`](#runtime-add-remotes-with-virtual__federation__)
+- [Add other example projects?](#add-other-example-projects)
 - [FAQ](#faq)
 - [Star History](#star-history)
 - [Wiki](#wiki)
@@ -41,6 +42,12 @@ or
 
 ```
 yarn add @originjs/vite-plugin-federation --dev
+```
+
+or
+
+```
+pnpm add -D @originjs/vite-plugin-federation
 ```
 
 ## Usage
@@ -79,7 +86,7 @@ export default {
             filename: 'remoteEntry.js',
             // Modules to expose
             exposes: {
-                './Button': './src/button'.
+                './Button': './src/button',
             },
             shared: ['vue']
         })
@@ -153,17 +160,25 @@ Using remote components in templates
 | Examples                                                                                                                                | Host                                  | Remote                              |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- |
 | [basic-host-remote](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/basic-host-remote)                   | `rollup`+`esm`                        | `rollup`+`esm`                      |
-| [react-in-vue](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-in-vue)                             | `vite`+`esm`                          | `vite`+`esm`                        |
+| [react-in-vue](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-in-vue)                             | `vite`+`esm` (Vue)                    | `vite`+`esm` (React)                |
+| [react-vite](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-vite)                                 | `vite`+`esm` (React)                  | `vite`+`esm` (React)                |
 | [simple-react-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-esm)                     | `rollup`+`esm`                        | `rollup`+`esm`                      |
 | [simple-react-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-systemjs)           | `rollup`+`systemjs`                   | `rollup`+`systemjs`                 |
 | [simple-react-webpack](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-webpack)             | `rollup`+`systemjs`                   | `webpack`+`systemjs`                |
-| [vue3-advanced-demo](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-advanced-demo)                 | `vite`+`esm` <br/>`vue-router`/`pinia` | `vite`+`esm`<br/>`vue-router`/`pinia` |
-| [vue3-demo-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm)                           | `vite`+`esm`                          | `vite`+`esm`                        |
+| [vue3-advanced-demo](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-advanced-demo)                 | `vite`+`esm` <br/>`vue-router`/`pinia` | `vite`+`esm`<br/>`vue-router`/`pinia` |
+| [vue3-demo-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm)                           | `vite`+`esm`<br/>runtime remotes      | `vite`+`esm`                        |
+| [vue3-demo-esm-expose-store](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm-expose-store) | `vite`+`esm`                          | `vite`+`esm`<br/>exposes a `pinia` store |
+| [vue3-demo-esm-shared-store](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm-shared-store) | `vite`+`esm`<br/>`packagePath` shared | `vite`+`esm`                        |
 | [vue3-demo-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-systemjs)                 | `vite`+`systemjs`                     | `vite`+`systemjs`                   |
 | [vue3-demo-webpack-esm-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-esm-esm)   | `vite/webpack`+`esm`                  | `vite/webpack`+`esm`                |
 | [vue3-demo-webpack-esm-var](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-esm-var)   | `vite`+`esm`                          | `webpack`+`var`                     |
 | [vue3-demo-webpack-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-systemjs) | `vite`+`systemjs`                     | `webpack`+`systemjs`                |
-| [react-vite](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-vite)                                 | `vite`+`react` | `vite` + `react`
+| [webpack-host](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/webpack-host)                             | `webpack` (React)                     | `vite`+`esm` (React)                |
+
+## Compatibility
+
+* CI builds and tests the examples with Vite 7 and Rollup 4.
+* Vite 8 (Rolldown) is not supported yet, see [#740](https://github.com/originjs/vite-plugin-federation/issues/740).
 
 ## Features
 ### Integration with Webpack
@@ -174,6 +189,8 @@ It is now possible to use Module Federation without the restrictions of `Vite` a
 * [vue3-demo-webpack-esm-var](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-esm-var)
 
 * [vue3-demo-webpack-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-systemjs)
+
+* [webpack-host](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/webpack-host)
 
 ⚠️ **Note:**
 1. `Vite` is relatively easy to use with the `Webpack` component, but `Webpack` is best used with the `vite-plugin-federation` component using the `esm` format, as the other formats lack complete test cases for now.
@@ -230,18 +247,18 @@ import myButton from 'remote/myButton'
 ```
 
 ⚠️ **Note:**
-* Static imports may rely on the browser `Top-level await` feature, so you will need to set build.target in the configuration file to `next` or use the plugin [`vite-plugin-top-level-await`](https://github.com/Menci/vite-plugin-top-level-await). You can see the [browser compatibility](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await#browser_) of top-level await here compatibility)
+* Static imports of remote modules and imports of `shared` modules are compiled to [top-level `await`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await#browser_compatibility). Vite 7's default `build.target` supports it. With an older target, see the [FAQ](#error-top-level-await-is-not-available-in-the-configured-target-environment).
 
 ## Configuration
 
 ### `name: string`
-Required as the module name of the remote module.
+The name of the container. On the remote side it is also used in the `window` key of [`dontAppendStylesToHead`](#exposes).
 
 ### `filename:string`
 As the entry file of the remote module, not required, default is `remoteEntry.js`
 
 ### `transformFileTypes:string[]`
-* In most cases, the file types that the plug-in needs to process do not need to be configured, because these types are set by default.['.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '.svelte'],When you customize some file types and need the `vite-plugin-federation` plugin processing, please add it to the array configuration.
+* Only used in dev mode (host side). The file types the plugin transforms default to `['.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '.svelte']`. If other file types import remote or shared modules, add their extensions here; they are added to the defaults.
 
 
 ### `exposes`
@@ -249,7 +266,7 @@ As the entry file of the remote module, not required, default is `remoteEntry.js
 ```js
 exposes: {
 // 'externally exposed component name': 'externally exposed component address'
-    './remote-simple-button': './src/components/Button.vue', 
+    './remote-simple-button': './src/components/Button.vue',
     './remote-simple-section': './src/components/Section.vue'
 },
 ```
@@ -259,15 +276,14 @@ exposes: {
 exposes: {
     './remote-simple-button': {
         import: './src/components/Button.vue',
-        name: 'customChunkName',
         dontAppendStylesToHead: true
     },
 },
 ```
-The `import` property is the address of the module. If you need to specify a custom chunk name for the module use the `name` property.
+The `import` property is the address of the module. The chunk of an exposed module is always named `__federation_expose_<key>`.
 
-The `dontAppendStylesToHead` property is used if you don't want the plugin to automatically append all styles of the exposed component to the `<head>` element, which is the default behavior. It's useful if your component uses a ShadowDOM and the global styles wouldn't affect it anyway. The plugin will then expose the addresses of the CSS files in the global `window` object, so that your exposed component can append the styles inside the ShadowDOM itself. The key under the `window` object used for styles will be `css__{name_of_the_app}__{key_of_the_exposed_component}`. In the above example it would be `css__App__./remote-simple-button`, assuming that the global `name` option (not the one under exposed component configuration) is `App`. The value under this key is an array of strings, which contains the addresses of CSS files. In your exposed component you can iterate over this array and manually create `<link>` elements with `href` attribute set to the elements of the array like this:
-```js
+The `dontAppendStylesToHead` property is used if you don't want the plugin to automatically append all styles of the exposed component to the `<head>` element, which is the default behavior. It's useful if your component uses a ShadowDOM and the global styles wouldn't affect it anyway. The plugin will then expose the addresses of the CSS files in the global `window` object, so that your exposed component can append the styles inside the ShadowDOM itself. The key under the `window` object used for styles will be `css__{name_of_the_app}__{key_of_the_exposed_component}`. In the above example it would be `css__App__./remote-simple-button`, assuming that the global `name` option is `App`. The value under this key is an array of strings, which contains the addresses of CSS files. In your exposed component you can iterate over this array and manually create `<link>` elements with `href` attribute set to the elements of the array like this:
+```ts
 const styleContainer = document.createElement("div");
 const hrefs = window["css__App__./remote-simple-button"];
 
@@ -284,12 +300,12 @@ hrefs.forEach((href: string) => {
 
 The remote module entry file referenced as a local module
 
-#### `external:string|Promise<string>`
+#### `external:string`
 * remote module address, e.g. https://localhost:5011/remoteEntry.js
 * You can simply configure it as follows
 
 ```js
-  remotes: {
+remotes: {
     // 'remote module name': 'remote module entry file address'
     'remote-simple': 'http://localhost:5011/remoteEntry.js',
 }
@@ -297,7 +313,7 @@ The remote module entry file referenced as a local module
 * Or do a slightly more complex configuration, if you need to use other fields
 ``` javascript
 remotes: {
-    remote-simple: {
+    'remote-simple': {
         external: 'http://localhost:5011/remoteEntry.js',
         format: 'var',
     }
@@ -305,19 +321,19 @@ remotes: {
 ```
 #### `externalType: 'url'|'promise'`
 * `default: 'url'`
-* Set the type of external. If you want to use a dynamic url address, you can set the `external` as `promise`, but please note that you need to set the `externalType` as 'promise' at the same time, and please ensure that the code of the `promise` part is correct, otherwise the package may fail,here is a simple example.
+* Set the type of external. To compute the address at runtime, set `externalType` to `'promise'` and set `external` to a **string of JavaScript code** that evaluates to a `Promise<string>`. The code is inserted into the bundle as is, so make sure it is valid, otherwise the build or the page will fail. For example:
 
 ``` js
 remotes: {
-      home: {
-          external: `Promise.resolve('your url')`,
-          externalType: 'promise'
-      },
+    home: {
+        external: `Promise.resolve('your url')`,
+        externalType: 'promise'
+    },
 },
-    
-// or from networke
+
+// or from network
 remotes: {
-    remote-simple: {
+    'remote-simple': {
         external: `fetch('your url').then(response=>response.json()).then(data=>data.url)`,
         externalType: 'promise'
     }
@@ -327,7 +343,8 @@ remotes: {
 #### `format:'esm'|'systemjs'|'var'`
 
 * `default:'esm'`
-* Specify the format of the remote component, this is more effective when the host and the remote use different packaging formats, for example the host uses vite + esm and the remote uses webpack + var, in which case you need to specify `type` : `'var'`
+* Specify the format of the remote component, this is more effective when the host and the remote use different packaging formats, for example the host uses vite + esm and the remote uses webpack + var, in which case you need to specify `format: 'var'`
+* With `format: 'var'` the remote entry is loaded with a `<script>` tag and the container is read from `window[<remote name>]`, so the key in `remotes` must match the remote's container `name`.
 
 #### `from` : `'vite'|'webpack'`
 
@@ -339,6 +356,8 @@ remotes: {
 
 Dependencies shared by local and remote modules. Local modules need to configure the dependencies of all used remote modules; remote modules need to configure the dependencies of externally provided components.
 
+A shared module is matched by its import name. Both ESM `import` and CommonJS `require()` inside dependencies are routed to the shared copy, so for example `react/jsx-runtime`, `react-dom` and `use-sync-external-store` use the shared `react`. Subpaths are matched separately: `react-dom/client` is bundled into each app unless you share it too, but the `react-dom` it requires is the shared one.
+
 #### `import: boolean`
 
 * `default: true`
@@ -347,17 +366,16 @@ Dependencies shared by local and remote modules. Local modules need to configure
 #### `shareScope: string`
 
 * `default: 'default'`
-* Default is `default`, the shared domain name, just keep the `remote` and `host` sides the same
+* Shared scope name. ⚠️ At the moment every shared module is registered in the `default` scope, so different `shareScope` values do not isolate shared modules. Keep the default.
 
 #### `version: string`
-Only works on `host` side, the version of the shared module provided is `version` of the `package.json` file in the shared package by default, you need to configure it manually only if you can't get `version` by this method
+Only works on `host` side, the version of the shared module provided is `version` of the `package.json` file in the shared package by default, you need to configure it manually only if you can't get `version` by this method. It must be an exact version such as `'18.2.0'`, not a range like `'^18.2.0'`, otherwise no `requiredVersion` will match it.
 
 #### `requiredVersion: string`
-Only for the `remote` side, it specifies the required version of the `host shared` used, when the version of the `host` side does not meet the `requiredVersion` requirement, it will use its own `shared` module, provided that it is not configured with `import=false`, which is not enabled by default
+Only for the `remote` side, it specifies the required version of the `host shared` used, when the version of the `host` side does not meet the `requiredVersion` requirement, it will use its own `shared` module and log a warning (`[federation] shared "<name>": provided version(s) ... do not satisfy requiredVersion ...`), provided that it is not configured with `import=false`. Not set by default, which accepts any provided version.
 
 #### `packagePath: string`
-* `supportMode: only serve`
-* Allow custom packages to be shared via packagePath (previously limited to those under node_modules),
+* Allow custom packages to be shared via packagePath (previously limited to those under node_modules). Works in both dev and build mode.
 For Example
 You can only define similar shared
 ```js
@@ -376,9 +394,10 @@ shared: {
     }
 }
 ```
+* Import it by its key (`import { a } from 'packageName'`), because shared modules are matched by import name.
 
 #### `generate : boolean`
-* `default: true` 
+* `default: true`
 * generate a shared chunk file or not , if you make sure that the host side has a share that can be used, then you can set not to generate a shared file on the remote side to reduce the size of the remote's chunk file, which is only effective on the remote side, the host side will generate a shared chunk no matter what.
 ```js
 shared: {
@@ -404,6 +423,8 @@ It is not always possible to define the list of remote applications in advance i
 
 > Note: This is a virtual module, for a deeper understanding of virtual modules in Vite, see: https://vite.dev/guide/api-plugin#virtual-modules-convention
 
+⚠️ The module is only generated when `remotes` contains at least one remote. With an empty `remotes: {}` the page fails with `ReferenceError: __rf_placeholder__shareScope is not defined`.
+
 ### API `virtual:__federation__`
 
 Using methods from the `virtual:__federation__` module, you can implement dynamic loading of a remote application.
@@ -413,26 +434,28 @@ import {
   __federation_method_getRemote as getRemote,
   __federation_method_setRemote as setRemote,
   __federation_method_unwrapDefault as unwrapModule,
-  type IRemoteConfig,
 } from "virtual:__federation__";
 
-const renderComponent = () => {
+const renderComponent = (name: string, component: unknown) => {
   throw Error("Not implemented");
 }
 
 const loadCrmPlugins = async () => {
   try {
+    // e.g. [{ name: "crm", entry: "https://.../assets/remoteEntry.js", component: "./Button" }]
     const pluginsResponse = await fetch("some-backed.com/plugins");
     const pluginsJson = await pluginsResponse.json();
-    
+
     const unresolvedPlugins = pluginsJson.map(async (plugin) => {
       setRemote(plugin.name, {
-        ...commonRemoteConfig,
         url: plugin.entry,
+        format: "esm",
+        from: "vite",
       });
 
+      // the second argument is the key in the remote's `exposes`, e.g. "./Button"
       const remoteModule = await getRemote(plugin.name, plugin.component);
-      const remoteComponent = await unwrapModule(remoteModule);
+      const remoteComponent = unwrapModule(remoteModule);
       renderComponent(plugin.name, remoteComponent);
     });
 
@@ -463,9 +486,9 @@ function __federation_method_setRemote(name: string, config: IRemoteConfig): voi
 
 ```ts
 interface IRemoteConfig {
-    url: (() => Promise<string>) | string; 
-    format: "esm" | "systemjs" | "var";   
-    from: "vite" | "webpack;
+    url: (() => Promise<string>) | string;
+    format: "esm" | "systemjs" | "var";
+    from: "vite" | "webpack";
 }
 ```
 
@@ -478,10 +501,10 @@ interface IRemoteConfig {
 
 ```ts
 /**
- * Returns a component from a remote.
+ * Returns a module from a remote.
  * @param {string} remoteName - The name of the remote.
- * @param {string} componentName - The name of the component to retrieve.
- * @returns {Promise<unknown>} - The retrieved component.
+ * @param {string} componentName - The key in the remote's `exposes`, e.g. "./Button".
+ * @returns {Promise<unknown>} - The retrieved module.
  */
 function __federation_method_getRemote(remoteName: string, componentName: string): Promise<unknown>;
 ```
@@ -514,9 +537,9 @@ function __federation_method_unwrapDefault(module: unknown): unknown;
  * Checks for a default export and creates a wrapper if necessary.
  * @param {unknown} module - The module to process.
  * @param {boolean} need - A flag indicating whether to create a wrapper.
- * @returns {Promise<unknown>} - The wrapped module or the original.
+ * @returns {unknown} - The wrapped module or the original.
  */
-function __federation_method_wrapDefault(module: unknown, need: boolean): Promise<unknown>;
+function __federation_method_wrapDefault(module: unknown, need: boolean): unknown;
 ```
 
 </details>
@@ -536,7 +559,7 @@ async function __federation_method_ensure(remoteName: string): Promise<unknown>;
 ```
 </details>
 
---- 
+---
 
 ### Using `virtual:__federation__` with TypeScript
 
@@ -567,16 +590,16 @@ declare module "virtual:__federation__" {
 
   export function __federation_method_unwrapDefault(
     unwrappedModule: unknown,
-  ): Promise<unknown>;
-  
+  ): unknown;
+
   export function __federation_method_ensure(
     remoteName: string,
   ): Promise<unknown>;
-  
+
   export function __federation_method_wrapDefault(
     module: unknown,
     need: boolean,
-  ): Promise<unknown>;
+  ): unknown;
 }
 ```
 </details>
@@ -589,11 +612,11 @@ Now you can load remote applications without predefining them in `vite.config`.
 
 First of all, you need to determine whether the test is suitable for `dev` mode or `build&serve` mode, or both.
 
-In addition, the current test will directly access `localhost:5000` for testing, which means that the startup port of `host` must be `5000`, otherwise it will directly lead to test failure.
+The test opens `localhost:5000` by default, so the `host` should listen on port `5000`. If it can't, add the example and its port to `portMap` in `packages/examples/vitestSetup-serve.ts` (and `vitestSetup-dev.ts`).
 
 ### How to set the test of `dev` mode or `build&serve` mode?
 
-According to the file name of the test file.
+According to the file name of the test file, which lives in the example's `__tests__` directory.
 
 For example, `vue3-demo-esm.dev&serve.spec.ts` means that tests will be built in `dev` mode and `build&serve` mode.
 
@@ -605,30 +628,28 @@ The `vue3-demo-esm.dev.spec.ts` will only build tests in `dev` mode, as summariz
 | Only for `build&serve` mode | *.serve.spec.ts |
 | `dev` and `build&serve` mode | *.dev&serve.spec.ts |
 
+The name must end in `.spec.ts` (or `.spec.js`), otherwise the test is not picked up.
+
 ### Testing in `Dev` mode
 
 Since the current plug-in only supports the `dev` mode of `vite` on the `host` end, the `dev` mode test will execute the following code on the root path of the test project in turn.
 
-1. `pnpm run dev:host`
-2. `pnpm run build:remotes`
-3. `pnpm run serve:remotes`
-4. Execute test cases
-5. `pnpm run stop`
+1. `pnpm run dev:hosts`
+2. `pnpm run serve:remotes` (started before the build, kept running)
+3. `pnpm run build:remotes`
+4. Wait until every port in the sub-packages' `serve` scripts (`--port <n>`) responds
+5. Execute test cases
+6. `pnpm run stop`
 
 This also means that there are at least four instructions in the `package.json` file of the project in `dev` mode.
 
 ``` json
   "scripts": {
-    "build:remotes": "pnpm --filter \"./remote\"  build",
-    "serve:remotes": "pnpm --filter \"./remote\"  serve",
+    "build:remotes": "pnpm --filter \"./remote\" build",
+    "serve:remotes": "pnpm --filter \"./remote\" serve",
     "dev:hosts": "pnpm --filter \"./host\" dev",
     "stop": "kill-port --silent 5000 5001"
-  },
-  "workspaces": [
-    "host",
-    "remote"
-  ]
-
+  }
 ```
 
 
@@ -637,31 +658,29 @@ This also means that there are at least four instructions in the `package.json` 
 
 The `build&serve` mode will execute the following instructions in turn
 
-1. `pnpm run build`
-2. `pnpm run serve`
-3. Execute test cases
-4. `pnpm run stop`
+1. `pnpm run serve` (started before the build, kept running)
+2. `pnpm run build`
+3. Wait until every port in the sub-packages' `serve` scripts (`--port <n>`) responds
+4. Execute test cases
+5. `pnpm run stop`
 
 This also means that there are at least three instructions in the `package.json` file of the project in `build&serve` mode.
 
 ``` json
   "scripts": {
     "build": "pnpm --parallel --filter \"./*\" build",
-    "serve": "pnpm --parallel --filter \"./*\" serve ",
+    "serve": "pnpm --parallel --filter \"./*\" serve",
     "stop": "kill-port --silent 5000 5001"
-  },
-  "workspaces": [
-    "host",
-    "remote"
-  ]
-
+  }
 ```
+
+`kill-port` comes from the `kill-port-process` dev dependency. Sub-packages are picked up by the repository's `pnpm-workspace.yaml`, and should depend on the plugin with `"@originjs/vite-plugin-federation": "workspace:*"`.
 
 ## FAQ
 
 ### ERROR: `Top-level` await is not available in the configured target environment
 
-The solution is to set `build.target` to `esnext`, which you can find at https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await to see the support for this feature in each browser.
+Static imports of remote modules and imports of `shared` modules use top-level `await`. Vite 7's default `build.target` already supports it. With an older Vite or a custom target, set `build.target` to `esnext`, which you can find at https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await to see the support for this feature in each browser.
 
 ```ts
 build: {
@@ -675,7 +694,7 @@ or
  }
 ```
 
-Or you can try using the plugin [`vite-plugin-top-level-await`](https://github.com/Menci/vite-plugin-top-level-await) to eliminate `top-level-await`, as demonstrated in [vue3-demo- esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm) demonstrates this usage
+Or you can try using the plugin [`vite-plugin-top-level-await`](https://github.com/Menci/vite-plugin-top-level-await) to eliminate `top-level-await`, as demonstrated in [vue3-demo-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm)
 
 ### Is not generating chunk properly?
 
@@ -683,33 +702,35 @@ Please check if you have started the project in `dev` mode with `vite`, currentl
 
 
 
-### React uses federation for some questions
+### React: `Cannot read properties of null (reading 'useState')` or `Invalid hook call`
 
-It is recommended to check this [Issue](https://github.com/originjs/vite-plugin-federation/issues/173), which contains most of the `React` related issues
+These errors mean two copies of React are running on the page.
+
+* Share `react` and `react-dom` on both sides, plus every library that holds React context and is used on both sides (e.g. `react-router-dom`, `react-redux`).
+* Check the console for the `[federation] shared ... do not satisfy requiredVersion` warning. When versions don't match, the remote falls back to its own copy. On the host side, `version` must be an exact version.
+* Up to 1.4.1, CommonJS dependencies (`react/jsx-runtime`, `react-dom`, `use-sync-external-store` used by zustand/react-redux/swr, React Compiler's `compiler-runtime`, UMD component libraries) always used a private copy of React bundled into the remote. This was fixed in [#756](https://github.com/originjs/vite-plugin-federation/pull/756).
 
 
 
 ### The remote module failed to load the share of the local module, for example`localhost/:1 Uncaught (in promise) TypeError: Failed to fetch dynamically imported module: http://your url`
 
-Reason: Vite has auto fetch logic for `IP` and Port when starting the service, no full fetch logic has been found in the `Plugin`, and in some cases a fetch failure may occur.
+In dev mode, the host's shared modules are served by the Vite dev server, and their address is built from `server.origin` (or `window.location.origin` when it isn't set) plus `base`. If the page is opened through a different address than the dev server (a proxy, another host or port), the address is wrong.
 
 Solutions：
 
-Explicitly declaring IP, Port, `cacheDir` in the local module ensures that our `Plugin` can correctly fetch and pass the dependent addresses.
-
-Local module's `vite.config.ts`
+Set `server.origin` in the host's `vite.config.ts` to the address the dev server is reachable at:
 
 ```ts
 export default defineConfig({
-  server:{
-    https: "http",
-    host: "192.168.56.1",
-    port: 5100,
+  server: {
+    origin: "http://192.168.56.1:5100",
   },
-  cacheDir: "node_modules/.cacheDir",
-}
+})
 ```
 
+### `ReferenceError: __rf_placeholder__shareScope is not defined`
+
+The host has no remote in `remotes`. Configure at least one remote, also when the remotes are added at runtime with [`virtual:__federation__`](#runtime-add-remotes-with-virtual__federation__).
 
 ### error TS2307: Cannot find module
 Add declarations in the d.ts file, like this

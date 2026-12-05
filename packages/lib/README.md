@@ -3,6 +3,8 @@
 A Vite/Rollup plugin which support Module Federation.
 Inspired by Webpack and compatible with [Webpack Module Federation](https://webpack.js.org/concepts/module-federation/).
 
+Full documentation (configuration, runtime API, FAQ): [GitHub README](https://github.com/originjs/vite-plugin-federation#readme)
+
 ## Install
 
 ```
@@ -13,6 +15,12 @@ or
 
 ```
 yarn add @originjs/vite-plugin-federation --dev
+```
+
+or
+
+```
+pnpm add -D @originjs/vite-plugin-federation
 ```
 
 ## Usage
@@ -51,7 +59,7 @@ export default {
             filename: 'remoteEntry.js',
             // Modules to expose
             exposes: {
-                './Button': './src/button'.
+                './Button': './src/button',
             },
             shared: ['vue']
         })
@@ -125,13 +133,22 @@ Using remote components in templates
 | Examples                                                                                                                                | Host                                  | Remote                              |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- |
 | [basic-host-remote](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/basic-host-remote)                   | `rollup`+`esm`                        | `rollup`+`esm`                      |
-| [react-in-vue](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-in-vue)                             | `vite`+`esm`                          | `vite`+`esm`                        |
+| [react-in-vue](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-in-vue)                             | `vite`+`esm` (Vue)                    | `vite`+`esm` (React)                |
+| [react-vite](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/react-vite)                                 | `vite`+`esm` (React)                  | `vite`+`esm` (React)                |
 | [simple-react-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-esm)                     | `rollup`+`esm`                        | `rollup`+`esm`                      |
 | [simple-react-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-systemjs)           | `rollup`+`systemjs`                   | `rollup`+`systemjs`                 |
 | [simple-react-webpack](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/simple-react-webpack)             | `rollup`+`systemjs`                   | `webpack`+`systemjs`                |
-| [vue3-advanced-demo](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-advanced-demo)                 | `vite`+`esm` <br/>`vue-router`/`pinia` | `vite`+`esm`<br/>`vue-router`/`pinia` |
-| [vue3-demo-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm)                           | `vite`+`esm`                          | `vite`+`esm`                        |
+| [vue3-advanced-demo](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-advanced-demo)                 | `vite`+`esm` <br/>`vue-router`/`pinia` | `vite`+`esm`<br/>`vue-router`/`pinia` |
+| [vue3-demo-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm)                           | `vite`+`esm`<br/>runtime remotes      | `vite`+`esm`                        |
+| [vue3-demo-esm-expose-store](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm-expose-store) | `vite`+`esm`                          | `vite`+`esm`<br/>exposes a `pinia` store |
+| [vue3-demo-esm-shared-store](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-esm-shared-store) | `vite`+`esm`<br/>`packagePath` shared | `vite`+`esm`                        |
 | [vue3-demo-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-systemjs)                 | `vite`+`systemjs`                     | `vite`+`systemjs`                   |
 | [vue3-demo-webpack-esm-esm](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-esm-esm)   | `vite/webpack`+`esm`                  | `vite/webpack`+`esm`                |
 | [vue3-demo-webpack-esm-var](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-esm-var)   | `vite`+`esm`                          | `webpack`+`var`                     |
 | [vue3-demo-webpack-systemjs](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/vue3-demo-webpack-systemjs) | `vite`+`systemjs`                     | `webpack`+`systemjs`                |
+| [webpack-host](https://github.com/originjs/vite-plugin-federation/tree/main/packages/examples/webpack-host)                             | `webpack` (React)                     | `vite`+`esm` (React)                |
+
+## Compatibility
+
+* CI builds and tests the examples with Vite 7 and Rollup 4.
+* Vite 8 (Rolldown) is not supported yet, see [#740](https://github.com/originjs/vite-plugin-federation/issues/740).
