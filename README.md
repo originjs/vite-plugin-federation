@@ -623,7 +623,7 @@ This also means that there are at least four instructions in the `package.json` 
     "build:remotes": "pnpm --filter \"./remote\"  build",
     "serve:remotes": "pnpm --filter \"./remote\"  serve",
     "dev:hosts": "pnpm --filter \"./host\" dev",
-    "stop": "kill-port --port 5000,5001"
+    "stop": "kill-port --silent 5000 5001"
   },
   "workspaces": [
     "host",
@@ -649,7 +649,7 @@ This also means that there are at least three instructions in the `package.json`
   "scripts": {
     "build": "pnpm --parallel --filter \"./**\" build",
     "serve": "pnpm --parallel --filter \"./**\" serve ",
-    "stop": "kill-port --port 5000,5001"
+    "stop": "kill-port --silent 5000 5001"
   },
   "workspaces": [
     "host",

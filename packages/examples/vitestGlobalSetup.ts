@@ -1,7 +1,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'fs-extra'
-import kill from 'kill-port'
+import { killPortProcess } from 'kill-port-process'
 import type { BrowserServer } from 'playwright-chromium'
 import { chromium } from 'playwright-chromium'
 
@@ -49,6 +49,6 @@ export async function teardown(): Promise<void> {
       if (err) return console.log(err)
       console.log('temp file is deleted')
     })
-    kill('5000,5001,5002,5003').catch(console.log)
+    await killPortProcess([5000, 5001, 5002, 5003], { silent: true })
   }
 }
