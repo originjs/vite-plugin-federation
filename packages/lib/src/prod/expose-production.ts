@@ -78,7 +78,7 @@ export const { get, init, dynamicLoadingCss } = createRemoteEntry({
           type: 'chunk',
           id: expose[1].import,
           name: `__federation_expose_${removeNonRegLetter(
-            expose[0],
+            expose[1].name || expose[0],
             NAME_CHAR_REG
           )}`,
           preserveSignature: 'allow-extension'
