@@ -48,3 +48,47 @@ test('a host that is also a remote provides the real version too', async () => {
   expect(code).toMatch(provides(version))
   expect(code).not.toMatch(provides('undefined'))
 })
+
+// builds a remote and returns the emitted chunk file names
+async function buildRemoteFiles(
+  exposes: NonNullable<Parameters<typeof federation>[0]>['exposes']
+) {
+  const output = (await build({
+    root: fixture,
+    logLevel: 'silent',
+    configFile: false,
+    plugins: [
+      federation({ name: 'remote', filename: 'remoteEntry.js', exposes })
+    ],
+    build: {
+      write: false,
+      minify: false,
+      rollupOptions: { input: resolve(fixture, 'entry.js') }
+    }
+  })) as Rollup.RollupOutput
+  return output.output.map((file) => file.fileName)
+}
+
+test('an exposed module uses its custom chunk name', async () => {
+  const files = await buildRemoteFiles({
+    './Button': {
+      import: resolve(fixture, 'Button.js'),
+      name: 'customChunkName'
+    }
+  })
+  expect(
+    files.some((f) => f.includes('__federation_expose_customChunkName-'))
+  ).toBe(true)
+  expect(files.some((f) => f.includes('__federation_expose_Button-'))).toBe(
+    false
+  )
+})
+
+test('an exposed module without a custom chunk name keeps the expose key', async () => {
+  const files = await buildRemoteFiles({
+    './Button': resolve(fixture, 'Button.js')
+  })
+  expect(files.some((f) => f.includes('__federation_expose_Button-'))).toBe(
+    true
+  )
+})
